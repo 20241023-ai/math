@@ -3,399 +3,540 @@ import streamlit as st
 from google import genai
 from PIL import Image
 from io import BytesIO
-import datetime
+import hashlib
 
-# =========================================================
-# 1. 페이지 설정
-# =========================================================
+# ==================================================
+# 1. PAGE CONFIG
+# ==================================================
+
 st.set_page_config(
-    page_title="MathFlow",
+    page_title="MathFlow | AI Math Assistant",
     page_icon="📐",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
-
-# =========================================================
-# 2. 라이트 테마 디자인
-# =========================================================
-st.markdown("""
-<style>
-.stApp {
-    background-color: #ffffff !important;
-    color: #111827 !important;
-}
-
-.block-container {
-    max-width: 1100px;
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-}
-
-p, li, label, span, div {
-    color: #111827;
-}
-
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li,
-[data-testid="stMarkdownContainer"] strong {
-    color: #111827 !important;
-}
-
-h1, h2, h3, h4, h5, h6 {
-    color: #111827 !important;
-}
-
-/* Sidebar */
-[data-testid="stSidebar"] {
-    background-color: #f8fafc !important;
-    border-right: 1px solid #e5e7eb;
-}
-
-[data-testid="stSidebar"] * {
-    color: #111827 !important;
-}
-
-/* Captions */
-[data-testid="stCaptionContainer"],
-[data-testid="stCaptionContainer"] p {
-    color: #4b5563 !important;
-}
-
-/* Inputs */
-input, textarea {
-    color: #111827 !important;
-    background-color: #ffffff !important;
-}
-
-[data-baseweb="input"] {
-    background-color: #ffffff !important;
-}
-
-[data-baseweb="select"] * {
-    color: #111827 !important;
-}
-
-/* File uploader */
-[data-testid="stFileUploader"] {
-    background-color: #f9fafb !important;
-    border: 1px dashed #94a3b8 !important;
-    border-radius: 15px;
-    padding: 10px;
-}
-
-[data-testid="stFileUploader"] * {
-    color: #111827 !important;
-}
-
-/* Buttons */
-div.stButton > button {
-    border-radius: 12px;
-    min-height: 45px;
-    font-weight: 600;
-    background-color: #eef2ff;
-    border: 1px solid #c7d2fe;
-    color: #3730a3 !important;
-}
-
-div.stButton > button p,
-div.stButton > button span {
-    color: #3730a3 !important;
-}
-
-div.stButton > button:hover {
-    background-color: #e0e7ff;
-    border-color: #818cf8;
-}
-
-/* Download button */
-[data-testid="stDownloadButton"] button {
-    background-color: #eef2ff !important;
-    color: #3730a3 !important;
-}
-
-[data-testid="stDownloadButton"] button * {
-    color: #3730a3 !important;
-}
-
-/* Hero */
-.hero {
-    padding: 30px;
-    border-radius: 20px;
-    background: linear-gradient(135deg, #eef2ff, #f8fafc);
-    border: 1px solid #c7d2fe;
-    margin-bottom: 25px;
-}
-
-.hero h1 {
-    color: #111827 !important;
-    margin-bottom: 10px;
-    font-size: 2.4rem;
-}
-
-.hero p {
-    color: #374151 !important;
-    font-size: 1.05rem;
-}
-
-/* Expander */
-[data-testid="stExpander"] {
-    background-color: #ffffff !important;
-    border: 1px solid #d1d5db !important;
-    border-radius: 12px;
-}
-
-[data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary * {
-    color: #111827 !important;
-}
-
-/* Radio */
-[data-testid="stRadio"] label,
-[data-testid="stRadio"] p {
-    color: #111827 !important;
-}
-
-/* Checkbox */
-[data-testid="stCheckbox"] label,
-[data-testid="stCheckbox"] p {
-    color: #111827 !important;
-}
-
-/* Alerts */
-[data-testid="stAlert"] * {
-    color: #111827 !important;
-}
-
-/* Code */
-[data-testid="stCode"] pre,
-[data-testid="stCode"] code {
-    color: #111827 !important;
-    background-color: #f3f4f6 !important;
-}
-
-/* Divider */
-hr {
-    border-color: #e5e7eb !important;
-}
-
-/* Form */
-[data-testid="stForm"] {
-    background-color: #ffffff !important;
-}
-
-/* Chat */
-[data-testid="stChatMessage"] {
-    background-color: #f9fafb;
-    border-radius: 12px;
-}
-
-/* Links */
-a {
-    color: #4f46e5 !important;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-# =========================================================
-# 3. Gemini 클라이언트
-# =========================================================
-@st.cache_resource
-def initialize_client():
-    api_key = st.secrets["GEMINI_API_KEY"]
-    return genai.Client(api_key=api_key)
-
-try:
-    client = initialize_client()
-except Exception as e:
-    st.error("Gemini API 키 설정을 확인해 주세요.")
-    st.caption(str(e))
-    st.stop()
 
 MODEL_NAME = "gemini-3.1-flash-lite"
 
-# =========================================================
-# 4. 세션 상태 초기화
-# =========================================================
+# ==================================================
+# 2. PREMIUM DESIGN
+# ==================================================
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --primary: #6558F5;
+    --primary-dark: #5145D9;
+    --bg: #F7F8FC;
+    --card: #FFFFFF;
+    --text: #17182B;
+    --muted: #777B91;
+    --border: #E9EAF2;
+}
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
+}
+
+.stApp {
+    background: var(--bg);
+    color: var(--text);
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    max-width: 1150px;
+    padding-top: 2.2rem;
+    padding-bottom: 3rem;
+}
+
+section[data-testid="stSidebar"] {
+    background: #FFFFFF;
+    border-right: 1px solid var(--border);
+}
+
+section[data-testid="stSidebar"] .block-container {
+    padding-top: 2rem;
+}
+
+h1, h2, h3, p, label, span {
+    color: var(--text);
+}
+
+h1 {
+    font-weight: 800 !important;
+    letter-spacing: -1.5px;
+}
+
+h2, h3 {
+    font-weight: 700 !important;
+    letter-spacing: -0.5px;
+}
+
+.brand {
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--primary);
+}
+
+.brand-sub {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.hero {
+    background: linear-gradient(125deg, #25234F 0%, #4641A2 58%, #7166F6 100%);
+    border-radius: 24px;
+    padding: 38px 38px;
+    color: white;
+    margin-bottom: 28px;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero h1 {
+    color: white !important;
+    font-size: clamp(30px, 4vw, 43px);
+    line-height: 1.2;
+    margin: 12px 0;
+}
+
+.hero p {
+    color: #E0DFFF !important;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.hero-tag {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 30px;
+    background: rgba(255,255,255,0.15);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.hero-decoration {
+    position: absolute;
+    right: 35px;
+    top: 20px;
+    font-size: 105px;
+    opacity: 0.12;
+}
+
+.section-label {
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+    margin-bottom: 7px;
+}
+
+.section-title {
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.7px;
+    margin-bottom: 6px;
+}
+
+.section-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 18px;
+}
+
+.info-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    padding: 19px;
+    height: 100%;
+}
+
+.info-card-title {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 5px;
+}
+
+.info-card-desc {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.stButton > button {
+    background: var(--primary);
+    color: white !important;
+    border: 1px solid var(--primary);
+    border-radius: 11px;
+    font-weight: 700;
+    min-height: 44px;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+    color: white !important;
+    transform: translateY(-1px);
+}
+
+.stDownloadButton > button {
+    background: #242345;
+    color: white !important;
+    border-radius: 11px;
+    border: none;
+    min-height: 44px;
+}
+
+.stDownloadButton > button:hover {
+    background: #3C3972;
+    color: white !important;
+}
+
+div[data-testid="stTextArea"] textarea,
+div[data-testid="stTextInput"] input {
+    background: #FFFFFF !important;
+    color: #17182B !important;
+    border: 1px solid #E2E3ED !important;
+    border-radius: 11px !important;
+}
+
+div[data-testid="stTextArea"] textarea:focus,
+div[data-testid="stTextInput"] input:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 2px rgba(101,88,245,0.1);
+}
+
+div[data-testid="stFileUploader"] {
+    background: white;
+    border: 1.5px dashed #C8C6EF;
+    border-radius: 17px;
+    padding: 18px;
+}
+
+div[data-testid="stFileUploader"] section {
+    background: transparent;
+}
+
+.stAlert {
+    border-radius: 12px;
+}
+
+div[data-testid="stExpander"] {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+div[data-testid="stRadio"] label {
+    color: #36364B;
+}
+
+hr {
+    border-color: var(--border);
+}
+
+.footer {
+    text-align: center;
+    padding: 30px 0 10px;
+    color: #989BAE;
+    font-size: 12px;
+}
+
+.small-badge {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: #F0EEFF;
+    color: #6558F5;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid var(--border);
+    padding: 15px;
+    border-radius: 14px;
+}
+
+[data-testid="stChatMessage"] {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+@media (max-width: 700px) {
+    .hero {
+        padding: 25px 22px;
+    }
+    .hero-decoration {
+        right: 10px;
+        font-size: 70px;
+    }
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==================================================
+# 3. GEMINI CLIENT
+# ==================================================
+
+if "GEMINI_API_KEY" not in st.secrets:
+    st.error("Gemini API 키를 설정해 주세요.")
+    st.stop()
+
+@st.cache_resource
+def initialize_client(api_key):
+    return genai.Client(api_key=api_key)
+
+try:
+    client = initialize_client(st.secrets["GEMINI_API_KEY"])
+except Exception as e:
+    st.error(f"Gemini 연결 오류: {e}")
+    st.stop()
+
+
+# ==================================================
+# 4. SESSION STATE
+# ==================================================
+
 defaults = {
+    "image_bytes": None,
+    "recognized_text": "",
     "solution": "",
-    "uploaded_image": None,
+    "verification": "",
     "history": [],
     "chat_history": [],
-    "last_mode": "",
-    "selected_history": None,
+    "problem_confirmed": False,
+    "upload_key": 0,
+    "mode": "상세 풀이"
 }
 
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
-# =========================================================
-# 5. Gemini 호출 함수
-# =========================================================
-def ask_gemini(image, prompt):
+
+# ==================================================
+# 5. AI FUNCTIONS
+# ==================================================
+
+def ask_gemini(contents):
     response = client.models.generate_content(
         model=MODEL_NAME,
-        contents=[image, prompt]
+        contents=contents
     )
 
-    if not response.text:
-        raise ValueError("AI가 빈 답변을 반환했습니다.")
+    if not response.text or not response.text.strip():
+        raise ValueError("AI가 답변을 생성하지 못했습니다.")
 
     return response.text
 
-# =========================================================
-# 6. 프롬프트
-# =========================================================
-PROMPTS = {
 
-    "상세 풀이": """
-너는 친절하고 정확한 수학 전문 선생님이다.
+def get_image():
+    if not st.session_state.image_bytes:
+        return None
 
-이미지 속 수학 문제를 읽고 해결하라.
+    return Image.open(
+        BytesIO(st.session_state.image_bytes)
+    ).convert("RGB")
 
-## 1. 문제 분석
-문제의 조건과 구해야 하는 것을 정리한다.
 
-## 2. 핵심 개념
-필요한 개념, 정의, 공식 등을 설명한다.
-공식을 사용하는 이유도 설명한다.
+def recognize_problem(image):
+    prompt = """
+너는 수학 문제를 정확하게 판독하는 전문가야.
 
-## 3. 단계별 풀이
-풀이를 번호별로 나눈다.
-수식이 만들어지는 이유를 설명한다.
-계산 과정은 최대한 생략하지 않는다.
+사진 속 문제를 텍스트로 변환해.
 
-## 4. 검산 및 확인
-가능한 경우 답이 맞는지 확인한다.
+특히 다음을 주의해.
+- 숫자와 연산 기호
+- 분수의 분자와 분모
+- 지수와 루트
+- 괄호와 부등호
+- 도형의 길이와 각도
+- 그래프와 표의 조건
 
-## 5. 최종 답
-최종 답을 명확하게 표시한다.
+읽을 수 없는 부분은 추측하지 마.
 
-학생이 원리를 이해할 수 있도록 설명한다.
-한국어로 답하고 Markdown과 LaTeX를 사용한다.
-""",
+다음 형식으로 작성해.
 
-    "힌트": """
-너는 학생이 스스로 문제를 해결하도록 돕는 수학 튜터이다.
+[인식한 문제]
+[주어진 조건]
+[구해야 하는 것]
+[인식 주의사항]
 
-이미지의 수학 문제를 분석하고 다음 형식으로 답변한다.
-
-## 문제에서 알아야 할 것
-문제의 조건과 구해야 하는 것을 정리한다.
-
-## 첫 번째 힌트
-문제를 시작할 수 있도록 핵심 개념을 알려준다.
-
-## 다음 접근 방법
-어떤 공식이나 방법을 생각해야 하는지 알려준다.
-
-주의:
-완전한 정답과 전체 풀이를 바로 공개하지 않는다.
-학생이 직접 생각할 수 있도록 핵심적인 도움만 준다.
-
-한국어로 답한다.
-""",
-
-    "다른 풀이": """
-너는 수학 전문 선생님이다.
-
-이미지 속 수학 문제를 해결하되,
-가능한 경우 다른 접근 방법을 제시한다.
-
-## 사용되는 아이디어
-다른 방법을 사용하기 위해 필요한 개념을 설명한다.
-
-## 다른 풀이 과정
-수식과 논리를 단계별로 설명한다.
-
-## 두 방법의 차이
-두 풀이의 장점이나 차이를 간단히 설명한다.
-
-## 최종 답
-답을 명확하게 표시한다.
-
-문제의 특성상 다른 풀이가 적절하지 않다면
-억지로 새로운 방법을 만들지 말고 그 이유를 설명한다.
-
-한국어로 답하고 Markdown과 LaTeX를 사용한다.
-""",
-
-    "유사 문제": """
-너는 수학 교육 전문가이다.
-
-첨부된 이미지의 문제를 분석하여
-비슷한 유형의 연습 문제 3개를 만들어라.
-
-각 문제는 원래 문제와 같은 핵심 개념을 연습하되
-숫자, 조건, 표현을 적절히 바꾸어 구성한다.
-
-## 유사 문제 1
-문제를 제시한다.
-
-## 유사 문제 2
-문제를 제시한다.
-
-## 유사 문제 3
-문제를 제시한다.
-
-## 정답
-각 문제의 정답을 마지막에 모아서 표시한다.
-
-정답만 제공하고 전체 풀이를 공개하지 않는다.
-학생이 먼저 풀어볼 수 있도록 문제와 정답을 분리한다.
-
-한국어로 작성한다.
-""",
-
-    "이해 확인 퀴즈": """
-너는 수학 교육 전문가이다.
-
-첨부된 수학 문제의 핵심 개념을 기반으로
-학생의 이해도를 확인할 수 있는 퀴즈 3개를 만들어라.
-
-문제의 핵심 원리를 확인하는 문제를 만든다.
-단순한 숫자 바꾸기뿐 아니라 개념 이해도 확인을 포함한다.
-
-## 퀴즈
-3개의 문제를 번호별로 제시한다.
-
-## 정답
-정답을 문제와 분리하여 마지막에 제시한다.
-
-## 간단한 설명
-각 정답에 대한 간단한 설명을 추가한다.
-
-한국어로 작성한다.
+사진에 없는 조건은 만들지 마.
 """
-}
 
-# =========================================================
-# 7. 사이드바
-# =========================================================
+    return ask_gemini([image, prompt])
+
+
+def solve_problem(problem, mode, image=None):
+
+    prompts = {
+        "상세 풀이": """
+문제를 정확하고 자세하게 풀어 줘.
+
+1. 문제 분석
+2. 주어진 조건
+3. 핵심 수학 개념
+4. 사용 공식
+5. 단계별 풀이
+6. 계산 과정
+7. 최종 정답
+
+계산을 생략하지 마.
+""",
+
+        "힌트": """
+정답을 바로 공개하지 말고 단계별 힌트를 줘.
+사용해야 할 개념과 접근 방법을 설명해.
+""",
+
+        "다른 풀이": """
+기존 풀이와 다른 접근 방법으로 문제를 풀어 줘.
+사용 개념, 단계별 풀이, 최종 답을 포함해.
+""",
+
+        "유사 문제": """
+원래 문제의 핵심 개념을 활용한 유사 문제 3개를 만들어.
+각 문제의 정답과 핵심 개념도 포함해.
+""",
+
+        "이해 확인 퀴즈": """
+원래 문제의 개념을 확인할 수 있는 퀴즈 3개를 만들어.
+각 퀴즈에 정답과 해설을 포함해.
+"""
+    }
+
+    prompt = f"""
+{prompts[mode]}
+
+[사용자가 확인한 문제]
+{problem}
+
+문제에 없는 조건을 추측하지 마.
+수학적으로 성립하는 풀이만 작성해.
+한국어로 친절하게 설명해.
+"""
+
+    contents = []
+
+    if image is not None:
+        contents.append(image)
+
+    contents.append(prompt)
+
+    return ask_gemini(contents)
+
+
+def verify_solution(problem, solution, image=None):
+
+    prompt = f"""
+너는 독립적인 수학 검산 담당자야.
+
+[문제]
+{problem}
+
+[AI 풀이]
+{solution}
+
+다음 내용을 확인해.
+
+1. 조건을 정확히 사용했는가?
+2. 공식과 개념이 올바른가?
+3. 계산 오류가 있는가?
+4. 논리적 오류가 있는가?
+5. 최종 답이 조건을 만족하는가?
+
+가능하면 다른 방법으로도 확인해.
+
+다음 형식으로 답해.
+
+[검산 결과]
+정상 / 오류 발견 / 검증 불가
+
+[확인한 내용]
+[발견한 오류]
+[수정된 풀이]
+[최종 정답]
+
+검증하지 못한 부분을 검증 완료라고 표현하지 마.
+무조건 정답이라고 판단하지 마.
+"""
+
+    contents = []
+
+    if image is not None:
+        contents.append(image)
+
+    contents.append(prompt)
+
+    return ask_gemini(contents)
+
+
+# ==================================================
+# 6. SIDEBAR
+# ==================================================
+
 with st.sidebar:
 
-    st.markdown("## 📐 MathFlow")
-    st.caption("Gemini AI 수학 학습 도우미")
+    st.markdown(
+        '<div class="brand">📐 MathFlow</div>',
+        unsafe_allow_html=True
+    )
 
+    st.markdown(
+        '<div class="brand-sub">AI MATH ASSISTANT</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("")
     st.divider()
 
-    st.markdown("### 🛠️ 학습 모드")
+    st.markdown("### 🎯 학습 모드")
 
-    mode = st.radio(
-        "모드를 선택하세요",
-        [
-            "상세 풀이",
-            "힌트",
-            "다른 풀이",
-            "유사 문제",
-            "이해 확인 퀴즈"
-        ],
+    modes = [
+        "상세 풀이",
+        "힌트",
+        "다른 풀이",
+        "유사 문제",
+        "이해 확인 퀴즈"
+    ]
+
+    selected_mode = st.radio(
+        "원하는 학습 방식을 선택하세요.",
+        modes,
+        index=modes.index(st.session_state.mode),
         label_visibility="collapsed"
     )
 
+    if selected_mode != st.session_state.mode:
+        st.session_state.mode = selected_mode
+        st.rerun()
+
     st.divider()
 
-    st.markdown("### 📚 풀이 기록")
+    st.markdown("### 🕘 최근 풀이")
 
     if st.session_state.history:
 
@@ -408,253 +549,446 @@ with st.sidebar:
                 key=f"history_{i}",
                 use_container_width=True
             ):
-
+                st.session_state.recognized_text = item["problem"]
                 st.session_state.solution = item["solution"]
-                st.session_state.uploaded_image = item["image"]
-                st.session_state.last_mode = item["mode"]
+                st.session_state.verification = item["verification"]
+                st.session_state.image_bytes = item["image"]
+                st.session_state.problem_confirmed = True
                 st.session_state.chat_history = []
                 st.rerun()
+
+        if st.button("기록 삭제", use_container_width=True):
+            st.session_state.history = []
+            st.rerun()
 
     else:
         st.caption("아직 풀이 기록이 없습니다.")
 
     st.divider()
 
-    if st.button("🗑️ 기록 전체 초기화", use_container_width=True):
+    st.markdown("### ✨ MathFlow")
+    st.caption("Learn smarter. Solve better.")
+    st.caption("기록은 현재 접속 세션에만 저장됩니다.")
 
-        st.session_state.history = []
-        st.session_state.solution = ""
-        st.session_state.chat_history = []
-        st.session_state.uploaded_image = None
-        st.session_state.last_mode = ""
-        st.rerun()
 
-    st.caption("Powered by Gemini")
+# ==================================================
+# 7. MAIN HERO
+# ==================================================
 
-# =========================================================
-# 8. 메인 헤더
-# =========================================================
 st.markdown("""
 <div class="hero">
-    <h1>📐 MathFlow</h1>
+    <div class="hero-decoration">∑</div>
+    <div class="hero-tag">AI POWERED LEARNING</div>
+    <h1>Math becomes<br>easier with AI.</h1>
     <p>
-        사진 한 장으로 시작하는 수학 학습.<br>
-        AI 선생님이 문제를 분석하고 이해하기 쉽게 설명합니다.
+        복잡한 수학 문제도 차근차근.<br>
+        MathFlow가 문제 인식부터 풀이와 검산까지 도와드립니다.
     </p>
 </div>
 """, unsafe_allow_html=True)
 
-# =========================================================
-# 9. 이미지 업로드
-# =========================================================
-st.markdown("### 📷 문제 업로드")
 
-uploaded_file = st.file_uploader(
-    "수학 문제 사진을 선택하세요",
-    type=["png", "jpg", "jpeg"],
-    help="문제가 선명하게 보이는 사진을 권장합니다."
+# ==================================================
+# 8. FEATURE CARDS
+# ==================================================
+
+col1, col2, col3 = st.columns(3)
+
+features = [
+    ("01", "스마트 인식", "사진 속 수학 문제와 수식을 분석합니다."),
+    ("02", "단계별 풀이", "핵심 개념부터 정답까지 설명합니다."),
+    ("03", "AI 검산", "별도 요청으로 풀이의 오류를 점검합니다.")
+]
+
+for col, feature in zip([col1, col2, col3], features):
+    with col:
+        st.markdown(f"""
+        <div class="info-card">
+            <div class="section-label">{feature[0]}</div>
+            <div class="info-card-title">{feature[1]}</div>
+            <div class="info-card-desc">{feature[2]}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+st.write("")
+
+
+# ==================================================
+# 9. IMAGE UPLOAD
+# ==================================================
+
+st.markdown(
+    '<div class="section-label">STEP 01 · UPLOAD</div>',
+    unsafe_allow_html=True
 )
 
-# =========================================================
-# 10. 이미지 처리
-# =========================================================
-current_image = None
+st.markdown(
+    '<div class="section-title">수학 문제를 업로드하세요</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<div class="section-desc">'
+    'PNG, JPG, JPEG 형식의 문제 사진을 지원합니다.'
+    '</div>',
+    unsafe_allow_html=True
+)
+
+uploaded_file = st.file_uploader(
+    "문제 사진 선택",
+    type=["png", "jpg", "jpeg"],
+    key=f"uploader_{st.session_state.upload_key}"
+)
 
 if uploaded_file is not None:
 
-    try:
-        current_image = Image.open(
-            BytesIO(uploaded_file.getvalue())
-        ).convert("RGB")
+    new_bytes = uploaded_file.getvalue()
 
-        st.session_state.uploaded_image = uploaded_file.getvalue()
+    new_hash = hashlib.sha256(new_bytes).hexdigest()
 
-    except Exception:
-        st.error("이미지를 불러올 수 없습니다.")
-        st.stop()
+    if st.session_state.get("image_hash") != new_hash:
 
-elif st.session_state.uploaded_image is not None:
+        st.session_state.image_bytes = new_bytes
+        st.session_state.image_hash = new_hash
+        st.session_state.recognized_text = ""
+        st.session_state.solution = ""
+        st.session_state.verification = ""
+        st.session_state.problem_confirmed = False
+        st.session_state.chat_history = []
 
-    current_image = Image.open(
-        BytesIO(st.session_state.uploaded_image)
-    ).convert("RGB")
+if st.session_state.image_bytes:
 
-# =========================================================
-# 11. 이미지 표시 및 풀이 실행
-# =========================================================
-if current_image is not None:
+    image = get_image()
 
     st.image(
-        current_image,
-        caption="업로드한 수학 문제",
+        image,
+        caption="업로드된 문제 이미지",
         use_container_width=True
     )
 
-    st.markdown(f"**현재 모드:** `{mode}`")
+    left, right = st.columns(2)
 
-    if st.button("✨ AI 풀이 시작", use_container_width=True):
-
-        with st.spinner("문제를 분석하고 답변을 작성 중입니다..."):
+    with left:
+        if st.button(
+            "🔍 문제 인식하기",
+            use_container_width=True
+        ):
 
             try:
+                with st.spinner("AI가 문제를 분석하고 있습니다..."):
 
-                prompt = PROMPTS[mode]
+                    st.session_state.recognized_text = (
+                        recognize_problem(image)
+                    )
 
-                result = ask_gemini(
-                    current_image,
-                    prompt
-                )
+                    st.session_state.problem_confirmed = False
+                    st.session_state.solution = ""
+                    st.session_state.verification = ""
 
-                st.session_state.solution = result
-                st.session_state.last_mode = mode
-                st.session_state.chat_history = []
-
-                history_item = {
-                    "title": datetime.datetime.now().strftime(
-                        "%m/%d %H:%M"
-                    ) + " - " + mode,
-                    "solution": result,
-                    "image": st.session_state.uploaded_image,
-                    "mode": mode
-                }
-
-                st.session_state.history.append(history_item)
-                st.session_state.history = (
-                    st.session_state.history[-20:]
-                )
+                st.success("문제 인식 완료!")
 
             except Exception as e:
-                st.error("AI 요청 중 오류가 발생했습니다.")
-                st.exception(e)
+                st.error(f"인식 오류: {e}")
 
-# =========================================================
-# 12. 풀이 결과
-# =========================================================
+    with right:
+        if st.button(
+            "새 문제 시작",
+            use_container_width=True
+        ):
+
+            for key in [
+                "image_bytes",
+                "recognized_text",
+                "solution",
+                "verification"
+            ]:
+                st.session_state[key] = None if key == "image_bytes" else ""
+
+            st.session_state.problem_confirmed = False
+            st.session_state.chat_history = []
+            st.session_state.image_hash = None
+            st.session_state.upload_key += 1
+            st.rerun()
+
+
+# ==================================================
+# 10. PROBLEM CONFIRMATION
+# ==================================================
+
+if st.session_state.recognized_text:
+
+    st.divider()
+
+    st.markdown(
+        '<div class="section-label">STEP 02 · REVIEW</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-title">인식된 문제를 확인하세요</div>',
+        unsafe_allow_html=True
+    )
+
+    st.caption(
+        "AI가 잘못 읽은 숫자, 수식, 조건이 있다면 직접 수정할 수 있습니다."
+    )
+
+    edited_problem = st.text_area(
+        "문제 내용",
+        value=st.session_state.recognized_text,
+        height=220,
+        key="problem_editor"
+    )
+
+    if st.button(
+        "✓ 문제 확인 완료",
+        use_container_width=True
+    ):
+
+        if edited_problem.strip():
+
+            st.session_state.recognized_text = edited_problem
+            st.session_state.problem_confirmed = True
+            st.success("문제가 확인되었습니다!")
+
+        else:
+            st.warning("문제 내용을 입력해 주세요.")
+
+
+# ==================================================
+# 11. SOLVE
+# ==================================================
+
+if st.session_state.problem_confirmed:
+
+    st.divider()
+
+    st.markdown(
+        '<div class="section-label">STEP 03 · SOLVE</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-title">AI 풀이를 시작하세요</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f'<span class="small-badge">선택 모드: {st.session_state.mode}</span>',
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    if st.button(
+        "✨ MathFlow로 풀이 시작하기",
+        use_container_width=True
+    ):
+
+        image = get_image()
+
+        try:
+
+            with st.spinner("AI가 문제를 해결하고 있습니다..."):
+
+                solution = solve_problem(
+                    st.session_state.recognized_text,
+                    st.session_state.mode,
+                    image
+                )
+
+                st.session_state.solution = solution
+                st.session_state.verification = ""
+
+            if st.session_state.mode in ["상세 풀이", "다른 풀이"]:
+
+                with st.spinner("별도의 AI 요청으로 풀이를 검산하고 있습니다..."):
+
+                    st.session_state.verification = verify_solution(
+                        st.session_state.recognized_text,
+                        solution,
+                        image
+                    )
+
+            st.session_state.chat_history = []
+
+            st.session_state.history.append({
+                "title": (
+                    f"{st.session_state.mode} "
+                    f"#{len(st.session_state.history) + 1}"
+                ),
+                "problem": st.session_state.recognized_text,
+                "solution": st.session_state.solution,
+                "verification": st.session_state.verification,
+                "image": st.session_state.image_bytes
+            })
+
+            st.session_state.history = (
+                st.session_state.history[-20:]
+            )
+
+            st.success("풀이가 완료되었습니다!")
+
+        except Exception as e:
+            st.error(f"AI 처리 오류: {e}")
+
+
+# ==================================================
+# 12. RESULTS
+# ==================================================
+
 if st.session_state.solution:
 
     st.divider()
-    st.markdown("## 📝 AI 답변")
+
+    st.markdown(
+        '<div class="section-label">STEP 04 · RESULT</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-title">풀이 결과</div>',
+        unsafe_allow_html=True
+    )
 
     st.markdown(st.session_state.solution)
 
+    if st.session_state.verification:
+
+        st.write("")
+
+        st.markdown(
+            '<div class="section-title">🔎 AI 검산 리포트</div>',
+            unsafe_allow_html=True
+        )
+
+        st.info(
+            "검산은 별도의 AI 요청으로 수행됩니다. "
+            "완벽한 독립 수학 검증을 보장하지는 않습니다."
+        )
+
+        st.markdown(st.session_state.verification)
+
+    full_result = (
+        "# MathFlow AI Math Solution\n\n"
+        "## 인식한 문제\n"
+        + st.session_state.recognized_text
+        + "\n\n## 풀이\n"
+        + st.session_state.solution
+        + "\n\n## 검산\n"
+        + st.session_state.verification
+    )
+
     st.download_button(
-        label="📥 풀이 다운로드",
-        data=st.session_state.solution,
-        file_name="math_solution.md",
+        "📥 해설 다운로드",
+        data=full_result,
+        file_name="MathFlow_수학해설.md",
         mime="text/markdown",
         use_container_width=True
     )
 
-    with st.expander("📋 풀이 텍스트 보기 및 복사"):
+    with st.expander("📋 전체 해설 텍스트 보기"):
+        st.code(full_result, language="markdown")
 
-        st.code(
-            st.session_state.solution,
-            language="markdown"
-        )
 
-    # =====================================================
-    # 13. 추가 질문
-    # =====================================================
+# ==================================================
+# 13. FOLLOW-UP CHAT
+# ==================================================
+
+if st.session_state.solution:
+
     st.divider()
-    st.markdown("## 💬 AI 선생님에게 질문")
 
-    st.caption("풀이에서 이해되지 않는 부분을 질문해 보세요.")
+    st.markdown(
+        '<div class="section-label">ASK MATHFLOW</div>',
+        unsafe_allow_html=True
+    )
 
-    with st.form("followup_form"):
+    st.markdown(
+        '<div class="section-title">더 궁금한 점이 있나요?</div>',
+        unsafe_allow_html=True
+    )
 
-        question = st.text_area(
-            "질문",
-            placeholder="예: 이 부분에서 왜 양변에 2를 곱하나요?",
-            height=100
+    st.caption("풀이 과정이나 수학 개념에 대해 자유롭게 질문하세요.")
+
+    for chat in st.session_state.chat_history:
+
+        with st.chat_message("user"):
+            st.write(chat["question"])
+
+        with st.chat_message("assistant"):
+            st.markdown(chat["answer"])
+
+    with st.form("question_form", clear_on_submit=True):
+
+        question = st.text_input(
+            "질문 입력",
+            placeholder="예: 이 공식을 사용하는 이유가 궁금해요."
         )
 
         submitted = st.form_submit_button(
-            "질문 보내기",
+            "질문 보내기 →",
             use_container_width=True
         )
 
     if submitted:
 
         if not question.strip():
-
             st.warning("질문을 입력해 주세요.")
-
-        elif st.session_state.uploaded_image is None:
-
-            st.warning("문제 이미지를 다시 업로드해 주세요.")
 
         else:
 
-            with st.spinner("답변을 작성 중입니다..."):
+            prompt = f"""
+너는 친절한 수학 전문 선생님이야.
 
-                try:
+[문제]
+{st.session_state.recognized_text}
 
-                    original_image = Image.open(
-                        BytesIO(st.session_state.uploaded_image)
-                    ).convert("RGB")
+[기존 풀이]
+{st.session_state.solution}
 
-                    chat_prompt = f"""
-                    원래 문제의 풀이:
+[질문]
+{question}
 
-                    {st.session_state.solution}
+기존 문제와 풀이를 참고해서 정확하게 답해.
+모르는 내용은 추측하지 마.
+한국어로 이해하기 쉽게 설명해.
+"""
 
-                    학생의 질문:
+            try:
 
-                    {question}
+                with st.spinner("답변을 작성하고 있습니다..."):
 
-                    원래 문제와 풀이 맥락을 고려해서
-                    학생이 이해하기 쉽게 친절하게 설명해라.
+                    answer = ask_gemini([prompt])
 
-                    필요하다면 간단한 예시를 들어 설명한다.
-                    한국어로 답하고 Markdown과 LaTeX를 사용한다.
-                    """
+                    st.session_state.chat_history.append({
+                        "question": question,
+                        "answer": answer
+                    })
 
-                    answer = ask_gemini(
-                        original_image,
-                        chat_prompt
-                    )
+                st.rerun()
 
-                    st.session_state.chat_history.append(
-                        {
-                            "question": question,
-                            "answer": answer
-                        }
-                    )
+            except Exception as e:
+                st.error(f"질문 오류: {e}")
 
-                except Exception as e:
 
-                    st.error("질문 처리 중 오류가 발생했습니다.")
-                    st.exception(e)
+# ==================================================
+# 14. FOOTER
+# ==================================================
 
-    # 추가 질문 기록
-    for chat in st.session_state.chat_history:
-
-        with st.chat_message("user"):
-            st.markdown(chat["question"])
-
-        with st.chat_message("assistant"):
-            st.markdown(chat["answer"])
-
-# =========================================================
-# 14. 새 문제 시작
-# =========================================================
+st.write("")
 st.divider()
 
-if st.button("🔄 새 문제 시작", use_container_width=True):
-
-    st.session_state.solution = ""
-    st.session_state.uploaded_image = None
-    st.session_state.chat_history = []
-    st.session_state.last_mode = ""
-
-    st.rerun()
-
-# =========================================================
-# 15. 하단
-# =========================================================
 st.markdown("""
-<div style="text-align:center; color:#4b5563; padding:20px;">
-    📐 MathFlow · Gemini AI<br>
-    <small>AI 풀이를 참고하여 수학 개념을 이해하고 직접 확인해 보세요.</small>
+<div class="footer">
+    <div style="font-size:18px; font-weight:800; color:#6558F5;">
+        📐 MathFlow
+    </div>
+    <div style="margin-top:8px;">
+        Learn smarter. Solve better.
+    </div>
+    <div style="margin-top:5px;">
+        Powered by Gemini AI
+    </div>
 </div>
 """, unsafe_allow_html=True)
