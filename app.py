@@ -1,7 +1,7 @@
 
 import os
-import re
 import time
+from datetime import datetime
 from io import BytesIO
 
 import streamlit as st
@@ -10,7 +10,7 @@ from google import genai
 
 
 # =========================================================
-# 1. 기본 설정
+# 1. APP CONFIG
 # =========================================================
 
 APP_NAME = "MathFlow"
@@ -25,180 +25,132 @@ st.set_page_config(
 
 
 # =========================================================
-# 2. 디자인
+# 2. DESIGN
 # =========================================================
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
 
+:root {
+    --primary: #6657D9;
+    --primary-dark: #4538A8;
+    --text: #20243A;
+    --muted: #778097;
+    --line: #E9EAF2;
+    --surface: #FFFFFF;
+    --background: #F5F6FA;
+}
+
 html, body, [class*="css"] {
     font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
-    color: #182033;
+    color: var(--text);
 }
 
 .stApp {
-    background: #F5F6FA;
+    background: var(--background);
 }
 
 .block-container {
-    max-width: 1250px;
-    padding-top: 2rem;
-    padding-bottom: 4rem;
+    max-width: 1240px;
+    padding-top: 1.7rem;
+    padding-bottom: 3rem;
 }
 
 .hero {
-    background: linear-gradient(120deg, #171B3B 0%, #373A79 55%, #6554B8 100%);
-    border-radius: 24px;
+    background: linear-gradient(120deg, #171B3B 0%, #383879 58%, #7160D1 100%);
+    border-radius: 23px;
     padding: 34px 38px;
-    color: white;
-    margin-bottom: 24px;
-    box-shadow: 0 12px 35px rgba(43, 43, 100, 0.16);
+    margin-bottom: 22px;
+    box-shadow: 0 12px 30px rgba(36, 34, 93, .13);
+}
+
+.hero-label {
+    color: #D3CEFF;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
 }
 
 .hero h1 {
     color: white !important;
-    font-size: 38px !important;
+    font-size: 39px !important;
     font-weight: 800 !important;
-    margin: 0;
     letter-spacing: -1.5px;
+    margin: 9px 0 3px 0;
 }
 
 .hero p {
-    color: #E2E4FF !important;
-    font-size: 15px;
-    margin: 8px 0 0 0;
-}
-
-.hero-tag {
-    display: inline-block;
-    background: rgba(255,255,255,0.13);
-    border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 30px;
-    padding: 6px 12px;
-    color: #FFFFFF;
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 13px;
-}
-
-.section-title {
-    font-size: 19px;
-    font-weight: 800;
-    color: #202641;
-    margin: 10px 0 13px 0;
+    color: #E2E3FF !important;
+    font-size: 14px;
+    margin: 5px 0 0 0;
 }
 
 .feature-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
-    margin: 18px 0 25px 0;
+    margin: 18px 0 24px 0;
 }
 
-.feature {
+.feature-card {
     background: white;
-    border: 1px solid #E8EAF2;
+    border: 1px solid var(--line);
     border-radius: 15px;
     padding: 16px;
-    min-height: 95px;
+    min-height: 105px;
 }
 
 .feature-icon {
-    font-size: 19px;
-    margin-bottom: 7px;
+    font-size: 20px;
+    margin-bottom: 8px;
 }
 
-.feature-name {
+.feature-title {
+    color: #252A43;
     font-size: 13px;
     font-weight: 800;
-    color: #252B45;
 }
 
 .feature-desc {
+    color: #81889B;
     font-size: 11px;
-    color: #727B91;
     margin-top: 4px;
+}
+
+.section-heading {
+    color: #242941;
+    font-size: 18px;
+    font-weight: 800;
+    margin: 12px 0;
 }
 
 .panel {
     background: white;
-    border: 1px solid #E7E9F1;
-    border-radius: 19px;
-    padding: 22px;
-    margin-bottom: 18px;
-    box-shadow: 0 4px 15px rgba(30, 35, 70, 0.035);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 21px;
+    margin-bottom: 16px;
+    box-shadow: 0 3px 12px rgba(30, 35, 70, .025);
 }
 
 .panel-title {
-    font-size: 17px;
+    color: #252A43;
+    font-size: 16px;
     font-weight: 800;
-    color: #202641;
-    margin-bottom: 5px;
 }
 
-.panel-sub {
-    color: #778096;
+.panel-caption {
+    color: #81889B;
     font-size: 12px;
+    margin-top: 5px;
     margin-bottom: 15px;
-}
-
-.result-card {
-    background: white;
-    border: 1px solid #E6E8F0;
-    border-radius: 18px;
-    padding: 25px;
-    margin-top: 18px;
-}
-
-.answer-card {
-    background: linear-gradient(120deg, #F0EDFF, #F7F5FF);
-    border: 1px solid #E2DCFF;
-    border-radius: 15px;
-    padding: 19px 22px;
-    margin: 15px 0 22px 0;
-}
-
-.answer-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: #6C5BC0;
-    margin-bottom: 5px;
-}
-
-.answer-text {
-    font-size: 25px;
-    font-weight: 800;
-    color: #33276F;
-}
-
-div.stButton > button {
-    background: linear-gradient(110deg, #5145B5, #7563D6);
-    color: white;
-    border: none;
-    border-radius: 12px;
-    font-weight: 800;
-    min-height: 48px;
-    transition: 0.2s;
-}
-
-div.stButton > button:hover {
-    background: linear-gradient(110deg, #403594, #6250C4);
-    color: white;
-    border: none;
-    transform: translateY(-1px);
-}
-
-.stDownloadButton button {
-    border-radius: 11px !important;
-    font-weight: 700 !important;
-    min-height: 43px !important;
 }
 
 div[data-testid="stFileUploader"] {
     background: #FAFAFE;
     border: 1px dashed #BFC0E0;
-    border-radius: 14px;
+    border-radius: 13px;
     padding: 12px;
 }
 
@@ -207,42 +159,93 @@ div[data-testid="stFileUploader"] label {
     font-weight: 700 !important;
 }
 
-.stMarkdown, .stMarkdown p, .stMarkdown li {
-    color: #283047;
+div.stButton > button {
+    background: linear-gradient(110deg, #5548BB, #7765DA);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    min-height: 48px;
+    font-weight: 800;
+    transition: .2s;
 }
 
-.stTabs [data-baseweb="tab-list"] {
-    gap: 8px;
+div.stButton > button:hover {
+    color: white;
+    background: linear-gradient(110deg, #45399F, #6554C4);
+    transform: translateY(-1px);
+    border: none;
 }
 
-.stTabs [data-baseweb="tab"] {
-    border-radius: 9px;
+.stDownloadButton button {
+    border-radius: 11px !important;
+    min-height: 43px !important;
+    font-weight: 700 !important;
+}
+
+.result-panel {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 25px;
+    margin-top: 18px;
+}
+
+.answer-highlight {
+    background: #F1EEFF;
+    border: 1px solid #E2DCFF;
+    border-radius: 13px;
+    padding: 14px 17px;
+    color: #45389C;
     font-weight: 700;
+    margin: 15px 0;
+}
+
+.status-chip {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 30px;
+    background: #F0EDFF;
+    color: #5748B0;
+    font-size: 11px;
+    font-weight: 800;
 }
 
 div[data-testid="stAlert"] {
     border-radius: 12px;
 }
 
+.stMarkdown, .stMarkdown p, .stMarkdown li {
+    color: #252C43;
+}
+
 .footer {
     text-align: center;
-    color: #9299AA;
+    color: #9AA0B0;
     font-size: 11px;
     margin-top: 35px;
 }
 
 @media(max-width: 700px) {
-    .hero { padding: 25px 22px; }
-    .hero h1 { font-size: 29px !important; }
-    .feature-grid { grid-template-columns: repeat(2, 1fr); }
-    .block-container { padding-left: 1rem; padding-right: 1rem; }
+    .hero {
+        padding: 25px 22px;
+    }
+    .hero h1 {
+        font-size: 30px !important;
+    }
+    .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
 
 
 # =========================================================
-# 3. Gemini 클라이언트
+# 3. API KEY
 # =========================================================
 
 def get_api_key():
@@ -261,30 +264,15 @@ def get_client(api_key):
     return genai.Client(api_key=api_key)
 
 
-def call_gemini(client, image, prompt):
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=[image, prompt]
-    )
-
-    result = getattr(response, "text", None)
-
-    if not result or not result.strip():
-        raise ValueError("AI가 빈 답변을 반환했습니다.")
-
-    return result.strip()
-
-
 # =========================================================
-# 4. 이미지 처리
+# 4. IMAGE PROCESSING
 # =========================================================
 
-def prepare_image(uploaded_file):
+def load_problem_image(uploaded_file):
     image = Image.open(uploaded_file)
     image = ImageOps.exif_transpose(image)
     image = image.convert("RGB")
 
-    # 지나치게 큰 이미지는 적절한 크기로 축소
     max_size = 1800
 
     if max(image.size) > max_size:
@@ -294,248 +282,330 @@ def prepare_image(uploaded_file):
 
 
 # =========================================================
-# 5. 풀이 생성 프롬프트
+# 5. GEMINI CALL
+# =========================================================
+
+def ask_gemini(client, image, prompt):
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=[image, prompt]
+    )
+
+    answer = getattr(response, "text", None)
+
+    if not answer or not answer.strip():
+        raise RuntimeError("AI가 답변을 생성하지 못했습니다.")
+
+    return answer.strip()
+
+
+# =========================================================
+# 6. SOLVER PROMPT
 # =========================================================
 
 SOLVER_PROMPT = """
-너는 수학 문제를 정확하게 해결하는 전문 수학 풀이 AI다.
+너는 수학 문제를 정확하게 해결하는 전문 수학 AI다.
 
-첨부된 문제 이미지를 직접 읽고 문제를 해결하라.
+첨부된 사진의 문제를 직접 읽고 해결하라.
 
-[가장 중요한 원칙: 수학적 정의와 논리]
+━━━━━━━━━━━━━━━━━━━━━━━━
+[1. 문제 해석]
+━━━━━━━━━━━━━━━━━━━━━━━━
 
-1. 문제에서 정의한 대상의 의미를 임의로 바꾸지 마라.
-2. 집합의 정의와 집합이 나타내는 영역을 반드시 구분하라.
-3. 직선들의 합집합은 직선 위의 점들만 포함한다.
-   직선들이 둘러싸는 영역이나 직선 위쪽의 반평면 전체가 아니다.
-4. 곡선의 접선 전체로 이루어진 집합은 각 접선 위의 점들로 구성된다.
-5. 접선들의 집합과 접선들이 만드는 부등식 영역을 혼동하지 마라.
-6. 점이 어떤 집합에 속하는지 판단할 때는 집합의 정의에 직접 대입하라.
-7. 매개변수로 정의된 집합이라면 해당 점을 만드는 실수 매개변수가 실제로 존재하는지 확인하라.
-8. 곡선이 볼록하거나 오목하다는 사실만으로 집합의 포함 관계를 결론 내리지 마라.
-9. 문제에 없는 조건이나 정의를 임의로 추가하지 마라.
+- 문제의 모든 조건과 수식을 확인한다.
+- 함수, 변수, 구간, 집합의 정의를 정확히 구분한다.
+- 문제에서 요구하는 값이 무엇인지 확인한다.
+- 문제에 없는 조건을 임의로 추가하지 않는다.
+- 이미지가 불명확하면 추측으로 수식을 만들지 않는다.
 
-[풀이 절차]
+━━━━━━━━━━━━━━━━━━━━━━━━
+[2. 수학적 정의와 논리]
+━━━━━━━━━━━━━━━━━━━━━━━━
 
-1. 이미지의 수식과 조건을 정확히 해석한다.
-2. 필요한 변수와 함수의 정의를 정리한다.
-3. 문제에서 정의한 집합과 영역의 의미를 구분한다.
-4. 집합의 원소가 되는 조건을 수학적으로 표현한다.
-5. 점의 집합 포함 여부를 먼저 판단한다.
-6. 미분, 방정식, 극값, 거리 등을 계산한다.
-7. 계산 결과가 원래 조건을 만족하는지 확인한다.
-8. 최솟값이 실제로 달성되는지도 확인한다.
-9. 논리적으로 설명할 수 없는 결론은 억지로 만들지 않는다.
+이 단계는 계산보다 먼저 수행한다.
 
-[답변 규칙]
+특히 다음을 엄격하게 지킨다.
+
+1. 집합의 정의와 영역의 정의를 구분한다.
+
+2. 직선들의 합집합은 각각의 직선 위에 있는 점들의 집합이다.
+   직선 위쪽 또는 아래쪽 반평면 전체가 아니다.
+
+3. 곡선의 모든 접선으로 이루어진 집합은
+   각 접선 위의 점들로 구성된다.
+
+4. 접선들의 합집합과 접선들이 둘러싸는 영역을
+   절대로 혼동하지 않는다.
+
+5. 곡선이 볼록하거나 오목하다는 이유만으로
+   접선들의 합집합이 특정 영역 전체라고 판단하지 않는다.
+
+6. 점이 집합에 포함되는지 판단할 때는
+   집합의 정의에 직접 대입한다.
+
+7. 매개변수로 정의된 집합이라면
+   해당 점을 만드는 실수 매개변수가 존재하는지 확인한다.
+
+8. 포함 관계를 확인하기 전에 거리의 최솟값을
+   0이라고 결론 내리지 않는다.
+
+9. 최솟값의 하한만 구하지 말고 실제로 달성되는지 확인한다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+[3. 풀이]
+━━━━━━━━━━━━━━━━━━━━━━━━
+
+- 문제에 적합한 풀이 방법을 선택한다.
+- 미분, 적분, 방정식, 부등식 등을 정확히 사용한다.
+- 중요한 계산 과정을 생략하지 않는다.
+- 극값을 구할 때 정의역과 경계도 확인한다.
+- 필요하면 다른 방법으로 결과를 확인한다.
+- 최종 답이 원래 조건을 만족하는지 대입한다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━
+[4. 답변]
+━━━━━━━━━━━━━━━━━━━━━━━━
 
 - 한국어로 작성한다.
-- 고등학교 수학 수준에 맞게 설명한다.
-- 핵심 계산 과정을 생략하지 않는다.
+- 고등학교 수학 수준에 맞춰 설명한다.
 - 수식은 LaTeX 형식으로 작성한다.
-- 마지막에 최종 답을 명확하게 표시한다.
-- 문제를 풀 수 없다면 답을 지어내지 말고 부족한 부분을 설명한다.
+- 풀이 과정은 읽기 쉽게 구분한다.
+- 마지막에 최종 답을 표시한다.
+- 풀 수 없거나 조건이 불명확하면 억지로 답을 만들지 않는다.
 - 원본 정답을 요구하거나 확인해 달라고 하지 않는다.
 
-풀이를 시작하라.
+이제 문제를 풀어라.
 """
 
 
 # =========================================================
-# 6. 논리 검토 프롬프트
+# 7. INDEPENDENT REVIEW PROMPT
 # =========================================================
 
 REVIEW_PROMPT = """
-너는 수학 풀이의 논리적 오류를 찾아내는 검토자다.
+너는 첫 번째 풀이를 무조건 믿지 않는 독립적인 수학 검토자다.
 
-첨부된 원본 문제와 AI 풀이를 비교하여 검토하라.
+원본 문제 이미지와 풀이를 비교해서 오류를 찾아라.
 
-계산 실수뿐 아니라 정의와 논리의 오류를 우선적으로 확인하라.
+중요:
+기존 풀이의 결론을 정당화하려 하지 마라.
+처음부터 원본 문제의 조건과 정의를 확인하고 검토하라.
 
-[필수 검토 항목]
+[검토 순서]
 
-1. 문제의 조건을 빠짐없이 사용했는가?
-2. 함수와 수식의 정의가 원본과 일치하는가?
-3. 집합의 정의를 임의로 확장하거나 축소하지 않았는가?
-4. 집합의 합집합과 영역을 혼동하지 않았는가?
-5. 직선들의 합집합을 반평면의 합집합으로 잘못 해석하지 않았는가?
-6. 점이 집합에 포함되는지 실제 수식으로 확인했는가?
-7. 미분과 대수 계산이 맞는가?
-8. 극값이 실제 최댓값 또는 최솟값인지 확인했는가?
-9. 최솟값이 실제로 달성되는지 확인했는가?
-10. 최종 답이 문제에서 요구하는 값과 일치하는가?
+1. 원본 문제의 수식과 조건을 다시 읽는다.
+2. 문제에서 정의한 집합과 함수의 의미를 확인한다.
+3. 풀이가 집합의 정의를 임의로 바꾸지 않았는지 확인한다.
+4. 합집합과 영역을 혼동하지 않았는지 확인한다.
+5. 점의 집합 포함 여부를 수학적으로 확인했는지 확인한다.
+6. 미분과 계산이 정확한지 확인한다.
+7. 극값의 조건과 정의역을 확인한다.
+8. 최솟값이 실제로 달성되는지 확인한다.
+9. 최종 답이 문제에서 요구한 값인지 확인한다.
 
-특히 다음 오류를 엄격하게 확인하라.
+[특별 주의]
 
-- 접선들의 합집합을 곡선 위쪽 전체 영역이라고 해석하는 오류
-- 어떤 점이 곡선 위쪽에 있다는 이유만으로 접선들의 집합에 포함된다고 판단하는 오류
-- 존재하지 않는 매개변수를 있다고 가정하는 오류
-- 최솟값의 하한만 구하고 실제 달성 여부를 확인하지 않는 오류
+예를 들어 접선들의 합집합이 문제에 주어졌다면
+접선 위의 점들만 집합에 속한다.
 
-[응답 형식]
+접선들이 곡선 위쪽에 있다는 이유만으로
+곡선 위쪽 전체가 집합이라고 결론 내리면 안 된다.
 
-첫 줄에는 반드시 아래 둘 중 하나를 작성하라.
+점이 집합에 속하는지는
+실제 매개변수 또는 집합의 정의를 이용해 판단해야 한다.
+
+[출력 형식]
+
+반드시 첫 줄에 다음 중 하나를 작성한다.
 
 판정: PASS
-또는
 판정: REVISE
+판정: UNCERTAIN
 
 PASS:
-풀이의 핵심 논리와 계산이 모두 타당한 경우에만 사용한다.
+핵심 논리와 계산에 구체적인 오류가 발견되지 않았을 때만 사용한다.
 
 REVISE:
-중요한 오류, 불확실한 논리, 계산 오류가 하나라도 발견되면 사용한다.
+논리 오류 또는 계산 오류가 확인되었을 때 사용한다.
 
-그 아래에는 오류가 있다면 정확히 어느 단계가 잘못되었는지 설명하고,
-어떻게 수정해야 하는지 제시하라.
+UNCERTAIN:
+원본 이미지 판독이 불명확하거나 검증할 근거가 부족할 때 사용한다.
 
-원본 문제를 다시 읽고 풀이와 대조하라.
+이후 다음을 작성한다.
+
+- 발견한 오류
+- 오류가 발생한 단계
+- 올바른 접근 방법
+- 수정이 필요한 부분
+
+검토 결과를 무조건 PASS로 만들지 마라.
 """
 
 
 # =========================================================
-# 7. 오류 수정 프롬프트
+# 8. REPAIR PROMPT
 # =========================================================
 
 REPAIR_PROMPT = """
-너는 수학 풀이를 수정하는 전문 AI다.
+너는 수학 풀이를 수정하는 전문 수학 AI다.
 
-원본 문제, 기존 풀이, 검토 결과를 모두 참고하여 올바른 풀이를 다시 작성하라.
+원본 문제 이미지, 기존 풀이, 독립 검토 결과를 참고하여
+문제를 처음부터 다시 해결하라.
 
-반드시 다음을 지켜라.
+[수정 원칙]
 
-1. 검토자가 지적한 오류를 먼저 해결한다.
-2. 기존 풀이의 잘못된 전제를 그대로 사용하지 않는다.
-3. 집합의 정의와 포함 관계를 정확하게 판단한다.
-4. 계산을 처음부터 다시 확인한다.
-5. 근거가 부족한 결론을 만들지 않는다.
+1. 잘못된 전제를 그대로 사용하지 않는다.
+2. 원본 문제의 정의를 먼저 확인한다.
+3. 집합과 영역의 의미를 정확히 구분한다.
+4. 점의 포함 여부를 실제 수식으로 확인한다.
+5. 계산을 다시 수행한다.
 6. 최솟값이 실제로 달성되는지 확인한다.
-7. 한국어로 완성된 풀이를 작성한다.
-8. 마지막에 최종 답을 명확하게 표시한다.
+7. 검토자가 지적한 오류를 반드시 해결한다.
+8. 근거가 없는 답을 만들지 않는다.
 
-검토 과정 자체는 사용자에게 보여주지 않는다.
-최종 풀이만 작성하라.
+[출력]
+
+- 완성된 한국어 풀이만 출력한다.
+- 검토 과정은 사용자에게 보여주지 않는다.
+- 마지막에 최종 답을 명확히 표시한다.
 """
 
 
 # =========================================================
-# 8. 풀이 엔진
+# 9. SOLUTION ENGINE
 # =========================================================
 
-def solve_math_problem(client, image):
-    start_time = time.time()
+def solve_problem(client, image, level, explanation):
+    start_time = time.perf_counter()
 
-    # 첫 번째 호출: 풀이 생성
-    solution = call_gemini(
+    settings = f"""
+    추가 설정:
+    수학 수준: {level}
+    설명 방식: {explanation}
+
+    위 설정을 반영하여 풀이하라.
+    """
+
+    # 1차: 풀이
+    first_solution = ask_gemini(
         client,
         image,
-        SOLVER_PROMPT
+        SOLVER_PROMPT + "\n\n" + settings
     )
 
-    # 두 번째 호출: 별도의 논리 검토
-    review_prompt = (
+    # 2차: 별도 검토
+    review = ask_gemini(
+        client,
+        image,
         REVIEW_PROMPT
         + "\n\n[검토할 풀이]\n"
-        + solution
+        + first_solution
     )
 
-    review = call_gemini(
-        client,
-        image,
-        review_prompt
-    )
+    # 판정 추출
+    first_line = review.splitlines()[0].strip().upper()
 
-    # 오류가 발견된 경우에만 세 번째 호출
-    if "판정: REVISE" in review:
+    if "REVISE" in first_line:
+        # 오류가 확인된 경우에만 수정
         repair_prompt = (
             REPAIR_PROMPT
             + "\n\n[기존 풀이]\n"
-            + solution
+            + first_solution
             + "\n\n[검토 결과]\n"
             + review
         )
 
-        solution = call_gemini(
+        final_solution = ask_gemini(
             client,
             image,
             repair_prompt
         )
 
-        status = "수정 검토 완료"
+        status = "오류 수정 후 풀이 생성"
+        confidence = "수정 완료 · 재검증 필요"
 
-    elif "판정: PASS" in review:
-        status = "논리 검토 완료"
+    elif "PASS" in first_line:
+        final_solution = first_solution
+        status = "별도 논리 검토 완료"
+        confidence = "검토 통과 · 정답 보장 아님"
 
     else:
-        # 검토 결과가 불명확하면 풀이를 임의로 수정하지 않음
+        final_solution = first_solution
         status = "검토 결과 불확실"
+        confidence = "정확성 확인 필요"
 
-    elapsed = round(time.time() - start_time, 1)
+    elapsed = round(time.perf_counter() - start_time, 2)
 
     return {
-        "solution": solution,
+        "solution": final_solution,
         "status": status,
-        "elapsed": elapsed
+        "confidence": confidence,
+        "elapsed": elapsed,
+        "review": review,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M")
     }
 
 
 # =========================================================
-# 9. 세션 상태
+# 10. SESSION STATE
 # =========================================================
 
 if "history" not in st.session_state:
     st.session_state.history = []
 
-if "current_result" not in st.session_state:
-    st.session_state.current_result = None
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+if "last_upload_name" not in st.session_state:
+    st.session_state.last_upload_name = None
 
 
 # =========================================================
-# 10. 상단 헤더
+# 11. HEADER
 # =========================================================
 
 st.markdown("""
 <div class="hero">
-    <div class="hero-tag">AI POWERED MATH SOLVER</div>
-    <h1>MathFlow <span style="font-size:20px;color:#C9C4FF;">∑</span></h1>
+    <div class="hero-label">AI POWERED MATH ASSISTANT</div>
+    <h1>MathFlow ∑</h1>
     <p>Learn smarter. Solve better.</p>
-    <p>AI가 수학 문제를 읽고, 풀고, 논리까지 검토합니다.</p>
+    <p>AI가 수학 문제를 분석하고, 풀고, 논리적 오류를 검토합니다.</p>
 </div>
 """, unsafe_allow_html=True)
 
 
 # =========================================================
-# 11. 기능 요약
+# 12. FEATURE DASHBOARD
 # =========================================================
 
 st.markdown("""
 <div class="feature-grid">
-    <div class="feature">
+    <div class="feature-card">
         <div class="feature-icon">📷</div>
-        <div class="feature-name">이미지 인식</div>
-        <div class="feature-desc">사진 속 수학 문제 분석</div>
+        <div class="feature-title">문제 이미지 인식</div>
+        <div class="feature-desc">사진에서 수식과 조건 추출</div>
     </div>
-    <div class="feature">
+    <div class="feature-card">
         <div class="feature-icon">🧠</div>
-        <div class="feature-name">AI 풀이</div>
+        <div class="feature-title">AI 수학 풀이</div>
         <div class="feature-desc">단계별 풀이 과정 생성</div>
     </div>
-    <div class="feature">
+    <div class="feature-card">
         <div class="feature-icon">⚖️</div>
-        <div class="feature-name">논리 검증</div>
-        <div class="feature-desc">정의와 논리 오류 확인</div>
+        <div class="feature-title">논리 오류 검토</div>
+        <div class="feature-desc">정의와 포함 관계 확인</div>
     </div>
-    <div class="feature">
-        <div class="feature-icon">📁</div>
-        <div class="feature-name">풀이 보관</div>
-        <div class="feature-desc">최근 풀이와 결과 저장</div>
+    <div class="feature-card">
+        <div class="feature-icon">📥</div>
+        <div class="feature-title">풀이 저장</div>
+        <div class="feature-desc">풀이 다운로드 및 기록</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 
 # =========================================================
-# 12. 메인 화면
+# 13. MAIN INPUT AREA
 # =========================================================
 
 left, right = st.columns([1.15, 0.85], gap="large")
@@ -544,204 +614,169 @@ with left:
     st.markdown("""
     <div class="panel">
         <div class="panel-title">📷 문제 업로드</div>
-        <div class="panel-sub">수학 문제가 포함된 이미지를 올려주세요.</div>
+        <div class="panel-caption">
+            PNG, JPG, JPEG, WEBP 이미지 지원
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
     uploaded_file = st.file_uploader(
-        "이미지 선택",
+        "수학 문제 이미지",
         type=["png", "jpg", "jpeg", "webp"],
         label_visibility="collapsed"
     )
 
+    problem_image = None
+
     if uploaded_file:
         try:
-            preview_image = prepare_image(uploaded_file)
+            problem_image = load_problem_image(uploaded_file)
+
             st.image(
-                preview_image,
-                caption="업로드한 수학 문제",
+                problem_image,
+                caption="업로드된 문제",
                 use_container_width=True
             )
+
+            if st.session_state.last_upload_name != uploaded_file.name:
+                st.session_state.result = None
+                st.session_state.last_upload_name = uploaded_file.name
+
         except Exception as e:
-            st.error(f"이미지를 읽을 수 없습니다: {e}")
-            preview_image = None
-    else:
-        preview_image = None
+            st.error(f"이미지를 불러오지 못했습니다: {e}")
+
 
 with right:
     st.markdown("""
     <div class="panel">
         <div class="panel-title">⚙️ 풀이 설정</div>
-        <div class="panel-sub">문제에 맞춰 풀이를 구성합니다.</div>
+        <div class="panel-caption">
+            원하는 수준과 설명 방식을 선택하세요.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
     level = st.selectbox(
         "수학 수준",
-        ["전체", "중학교", "고등학교", "대학교"],
-        index=0
+        ["전체", "중학교", "고등학교", "대학교"]
     )
 
     explanation = st.selectbox(
-        "풀이 설명",
-        ["자세하게", "핵심 위주", "개념부터 설명"],
-        index=0
-    )
-
-    show_formula = st.checkbox(
-        "수식과 계산 과정 자세히 표시",
-        value=True
+        "설명 방식",
+        ["자세하게", "핵심 위주", "개념부터 설명"]
     )
 
     st.markdown("""
-    <div style="background:#F0EEFF;border-radius:12px;padding:14px;margin-top:15px;">
-        <div style="font-weight:800;color:#493C99;font-size:13px;">
-            ✦ MathFlow 검토 시스템
+    <div style="
+        background:#F0EEFF;
+        border:1px solid #E5E0FF;
+        border-radius:13px;
+        padding:15px;
+        margin-top:15px;">
+        <div style="font-weight:800;color:#5144A8;font-size:13px;">
+            ✦ 논리 검토 시스템
         </div>
-        <div style="font-size:12px;color:#5D5A7B;margin-top:5px;">
-            풀이 생성 후 논리 검토를 진행하며,
-            오류가 발견된 경우에만 추가 수정합니다.
+        <div style="font-size:12px;color:#625D85;margin-top:6px;">
+            풀이 생성 후 별도 검토를 진행합니다.
+            오류가 발견된 경우에만 추가 수정을 진행합니다.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
 
 # =========================================================
-# 13. 풀이 실행
+# 14. SOLVE BUTTON
 # =========================================================
-
-st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
 api_key = get_api_key()
 
 if not api_key:
     st.error(
         "Gemini API 키가 설정되지 않았습니다. "
-        "Streamlit Secrets에 GEMINI_API_KEY를 등록해 주세요."
+        ".streamlit/secrets.toml 파일을 확인하세요."
     )
+
+st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
 solve_clicked = st.button(
     "✦  문제 풀이 시작하기",
     use_container_width=True,
-    disabled=(preview_image is None or not api_key)
+    disabled=(problem_image is None or not api_key)
 )
+
 
 if solve_clicked:
     try:
         client = get_client(api_key)
 
-        # 설정을 프롬프트에 반영
-        custom_prompt = f"""
-        추가 설정:
-        수학 수준: {level}
-        설명 방식: {explanation}
-        수식과 계산 과정 자세히 표시: {show_formula}
-
-        위 설정을 반영하여 풀이하라.
-        """
-
-        solver_prompt = SOLVER_PROMPT + "\n\n" + custom_prompt
-
-        with st.spinner("문제를 분석하고 풀이의 논리를 검토하고 있습니다..."):
-            # 첫 풀이
-            first_solution = call_gemini(
+        with st.spinner(
+            "문제를 분석하고 풀이의 논리를 검토하고 있습니다..."
+        ):
+            result = solve_problem(
                 client,
-                preview_image,
-                solver_prompt
+                problem_image,
+                level,
+                explanation
             )
 
-            # 논리 검토
-            review = call_gemini(
-                client,
-                preview_image,
-                REVIEW_PROMPT + "\n\n[검토할 풀이]\n" + first_solution
-            )
+        st.session_state.result = result
 
-            if "판정: REVISE" in review:
-                repair_prompt = (
-                    REPAIR_PROMPT
-                    + "\n\n[기존 풀이]\n"
-                    + first_solution
-                    + "\n\n[검토 결과]\n"
-                    + review
-                )
+        st.session_state.history.insert(
+            0,
+            {
+                "created_at": result["created_at"],
+                "status": result["status"],
+                "elapsed": result["elapsed"],
+                "solution": result["solution"]
+            }
+        )
 
-                final_solution = call_gemini(
-                    client,
-                    preview_image,
-                    repair_prompt
-                )
-                status = "수정 검토 완료"
-
-            else:
-                final_solution = first_solution
-
-                if "판정: PASS" in review:
-                    status = "논리 검토 완료"
-                else:
-                    status = "검토 결과 불확실"
-
-        elapsed = round(time.time() - time.time() + 0, 1)
-
-        result = {
-            "solution": final_solution,
-            "status": status,
-            "elapsed": elapsed,
-            "level": level,
-            "date": time.strftime("%Y-%m-%d %H:%M")
-        }
-
-        st.session_state.current_result = result
-
-        st.session_state.history.insert(0, result)
         st.session_state.history = st.session_state.history[:10]
+
+        st.success("풀이가 완성되었습니다.")
 
     except Exception as e:
         st.error(f"풀이 중 오류가 발생했습니다: {e}")
 
 
 # =========================================================
-# 14. 결과 화면
+# 15. RESULT
 # =========================================================
 
-result = st.session_state.current_result
+result = st.session_state.result
 
 if result:
     st.markdown("""
-    <div class="result-card">
-        <div class="panel-title">📘 문제 풀이 결과</div>
-        <div class="panel-sub">MathFlow가 작성한 최종 풀이입니다.</div>
-    </div>
+    <div class="result-panel">
+        <div class="panel-title">📘 풀이 결과</div>
+        <div class="panel-caption">
+            문제 풀이와 별도 검토 결과를 바탕으로 생성한 답변입니다.
+        </div>
     """, unsafe_allow_html=True)
 
     st.markdown(
-        f"""
-        <div style="margin:12px 0 0 0;">
-            <span style="
-                background:#EDEAFF;
-                color:#5849A8;
-                padding:7px 12px;
-                border-radius:20px;
-                font-size:12px;
-                font-weight:700;">
-                ✓ {result["status"]}
-            </span>
-        </div>
-        """,
+        f'<span class="status-chip">{result["status"]}</span>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="result-card">',
+        f'<span class="status-chip">{result["confidence"]}</span>',
         unsafe_allow_html=True
     )
+
+    st.markdown(
+        f'<span class="status-chip">⏱ {result["elapsed"]}초</span>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("---")
 
     st.markdown(result["solution"])
 
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.download_button(
-        "⬇️ 풀이 다운로드 (.md)",
+        label="⬇️ 풀이 다운로드",
         data=result["solution"],
         file_name="MathFlow_solution.md",
         mime="text/markdown",
@@ -750,27 +785,31 @@ if result:
 
 
 # =========================================================
-# 15. 풀이 기록
+# 16. HISTORY
 # =========================================================
 
-st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
 
 with st.expander("📚 최근 풀이 기록", expanded=False):
+
     if st.session_state.history:
-        for i, item in enumerate(st.session_state.history):
+        for index, item in enumerate(st.session_state.history):
             st.markdown(
-                f"**{i + 1}. {item['date']}** · "
-                f"{item['level']} · {item['status']}"
+                f"**{index + 1}. {item['created_at']}**  \n"
+                f"{item['status']} · {item['elapsed']}초"
             )
 
-            with st.expander(f"풀이 {i + 1} 보기"):
+            with st.expander(f"풀이 {index + 1} 확인"):
                 st.markdown(item["solution"])
+
+            st.divider()
+
     else:
-        st.caption("아직 저장된 풀이가 없습니다.")
+        st.caption("아직 풀이 기록이 없습니다.")
 
 
 # =========================================================
-# 16. 하단
+# 17. FOOTER
 # =========================================================
 
 st.markdown("""
