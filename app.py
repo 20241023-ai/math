@@ -1,30 +1,32 @@
 
-import streamlit as st
-from google import genai
-from google.genai import types
-from PIL import Image
-from io import BytesIO
-import sympy as sp
+import os
 import re
-import json
-import hashlib
+import time
+from io import BytesIO
 
-# =========================================
+import streamlit as st
+from PIL import Image, ImageOps
+from google import genai
+
+
+# =========================================================
 # 1. 기본 설정
-# =========================================
+# =========================================================
+
+APP_NAME = "MathFlow"
+MODEL_NAME = "gemini-3.1-flash-lite"
 
 st.set_page_config(
     page_title="MathFlow | AI Math Assistant",
-    page_icon="📐",
+    page_icon="∑",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-MODEL_NAME = "gemini-3.1-flash-lite"
 
-# =========================================
+# =========================================================
 # 2. 디자인
-# =========================================
+# =========================================================
 
 st.markdown("""
 <style>
@@ -32,933 +34,748 @@ st.markdown("""
 
 html, body, [class*="css"] {
     font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
+    color: #182033;
 }
 
 .stApp {
-    background: #f5f6fc;
-    color: #20233a;
+    background: #F5F6FA;
 }
 
 .block-container {
-    max-width: 1050px;
+    max-width: 1250px;
     padding-top: 2rem;
     padding-bottom: 4rem;
 }
 
 .hero {
-    background: linear-gradient(
-        120deg,
-        #171b3b 0%,
-        #38317d 55%,
-        #7554c9 100%
-    );
-    padding: 42px 38px;
+    background: linear-gradient(120deg, #171B3B 0%, #373A79 55%, #6554B8 100%);
     border-radius: 24px;
+    padding: 34px 38px;
     color: white;
-    margin-bottom: 28px;
-    box-shadow: 0 12px 35px rgba(42, 35, 105, 0.16);
-}
-
-.hero-label {
-    color: #d8d1ff;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 2px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 35px rgba(43, 43, 100, 0.16);
 }
 
 .hero h1 {
     color: white !important;
-    font-size: 42px !important;
+    font-size: 38px !important;
     font-weight: 800 !important;
-    margin: 10px 0 8px 0 !important;
+    margin: 0;
+    letter-spacing: -1.5px;
 }
 
 .hero p {
-    color: #e7e4ff !important;
-    font-size: 16px;
-    margin-bottom: 0;
+    color: #E2E4FF !important;
+    font-size: 15px;
+    margin: 8px 0 0 0;
 }
 
-.section-card {
-    background: white;
-    border: 1px solid #e9e9f3;
-    border-radius: 20px;
-    padding: 25px;
-    margin-bottom: 20px;
-    box-shadow: 0 5px 20px rgba(35, 35, 80, 0.035);
+.hero-tag {
+    display: inline-block;
+    background: rgba(255,255,255,0.13);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 30px;
+    padding: 6px 12px;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 13px;
 }
 
 .section-title {
-    color: #25264a;
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
-    margin-bottom: 8px;
+    color: #202641;
+    margin: 10px 0 13px 0;
 }
 
-.section-desc {
-    color: #777b91;
-    font-size: 14px;
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 18px 0 25px 0;
+}
+
+.feature {
+    background: white;
+    border: 1px solid #E8EAF2;
+    border-radius: 15px;
+    padding: 16px;
+    min-height: 95px;
+}
+
+.feature-icon {
+    font-size: 19px;
+    margin-bottom: 7px;
+}
+
+.feature-name {
+    font-size: 13px;
+    font-weight: 800;
+    color: #252B45;
+}
+
+.feature-desc {
+    font-size: 11px;
+    color: #727B91;
+    margin-top: 4px;
+}
+
+.panel {
+    background: white;
+    border: 1px solid #E7E9F1;
+    border-radius: 19px;
+    padding: 22px;
     margin-bottom: 18px;
+    box-shadow: 0 4px 15px rgba(30, 35, 70, 0.035);
+}
+
+.panel-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #202641;
+    margin-bottom: 5px;
+}
+
+.panel-sub {
+    color: #778096;
+    font-size: 12px;
+    margin-bottom: 15px;
 }
 
 .result-card {
     background: white;
-    border: 1px solid #e8e7f4;
-    border-radius: 20px;
-    padding: 30px;
-    box-shadow: 0 7px 25px rgba(35, 35, 80, 0.045);
-    margin-bottom: 18px;
+    border: 1px solid #E6E8F0;
+    border-radius: 18px;
+    padding: 25px;
+    margin-top: 18px;
+}
+
+.answer-card {
+    background: linear-gradient(120deg, #F0EDFF, #F7F5FF);
+    border: 1px solid #E2DCFF;
+    border-radius: 15px;
+    padding: 19px 22px;
+    margin: 15px 0 22px 0;
+}
+
+.answer-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #6C5BC0;
+    margin-bottom: 5px;
+}
+
+.answer-text {
+    font-size: 25px;
+    font-weight: 800;
+    color: #33276F;
 }
 
 div.stButton > button {
-    background: linear-gradient(100deg, #6654d9, #8870e8);
+    background: linear-gradient(110deg, #5145B5, #7563D6);
     color: white;
     border: none;
     border-radius: 12px;
+    font-weight: 800;
     min-height: 48px;
-    font-weight: 700;
     transition: 0.2s;
 }
 
 div.stButton > button:hover {
-    background: linear-gradient(100deg, #5141c2, #725bd5);
+    background: linear-gradient(110deg, #403594, #6250C4);
     color: white;
     border: none;
     transform: translateY(-1px);
 }
 
+.stDownloadButton button {
+    border-radius: 11px !important;
+    font-weight: 700 !important;
+    min-height: 43px !important;
+}
+
 div[data-testid="stFileUploader"] {
-    background: #fafaff;
-    border: 1.5px dashed #c9c4ed;
-    border-radius: 15px;
-    padding: 15px;
+    background: #FAFAFE;
+    border: 1px dashed #BFC0E0;
+    border-radius: 14px;
+    padding: 12px;
 }
 
-h1, h2, h3, h4 {
-    color: #25264a !important;
+div[data-testid="stFileUploader"] label {
+    color: #343B55 !important;
+    font-weight: 700 !important;
 }
 
-p, li, label, .stMarkdown {
-    color: #33364d;
+.stMarkdown, .stMarkdown p, .stMarkdown li {
+    color: #283047;
 }
 
-hr {
-    border-color: #e9e9f3;
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    border-radius: 9px;
+    font-weight: 700;
+}
+
+div[data-testid="stAlert"] {
+    border-radius: 12px;
 }
 
 .footer {
     text-align: center;
-    color: #9698aa;
-    font-size: 12px;
-    padding: 25px 0 5px 0;
+    color: #9299AA;
+    font-size: 11px;
+    margin-top: 35px;
 }
 
-@media (max-width: 700px) {
-    .hero {
-        padding: 30px 23px;
-    }
-
-    .hero h1 {
-        font-size: 32px !important;
-    }
-
-    .section-card, .result-card {
-        padding: 20px;
-    }
+@media(max-width: 700px) {
+    .hero { padding: 25px 22px; }
+    .hero h1 { font-size: 29px !important; }
+    .feature-grid { grid-template-columns: repeat(2, 1fr); }
+    .block-container { padding-left: 1rem; padding-right: 1rem; }
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# =========================================
-# 3. API 연결
-# =========================================
+# =========================================================
+# 3. Gemini 클라이언트
+# =========================================================
 
-try:
-    api_key = st.secrets["GEMINI_API_KEY"]
+def get_api_key():
+    try:
+        key = st.secrets.get("GEMINI_API_KEY", "")
+        if key:
+            return key
+    except Exception:
+        pass
 
-except Exception:
-    st.error(
-        "Gemini API 키를 찾을 수 없습니다. "
-        ".streamlit/secrets.toml 파일을 확인해 주세요."
-    )
-    st.stop()
+    return os.getenv("GEMINI_API_KEY", "")
 
 
 @st.cache_resource
-def get_client(key):
-    return genai.Client(api_key=key)
+def get_client(api_key):
+    return genai.Client(api_key=api_key)
 
 
-client = get_client(api_key)
-
-
-# =========================================
-# 4. 세션 상태
-# =========================================
-
-defaults = {
-    "solution": "",
-    "history": [],
-    "uploaded_hash": None,
-    "last_filename": None,
-    "last_error": None
-}
-
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
-
-# =========================================
-# 5. 이미지 처리
-# =========================================
-
-def load_image(uploaded_file):
-    image = Image.open(
-        BytesIO(uploaded_file.getvalue())
-    )
-
-    image.load()
-
-    if image.mode != "RGB":
-        image = image.convert("RGB")
-
-    return image
-
-
-def get_image_hash(uploaded_file):
-    return hashlib.sha256(
-        uploaded_file.getvalue()
-    ).hexdigest()
-
-
-# =========================================
-# 6. Gemini 호출
-# =========================================
-
-def ask_gemini(contents, temperature=0.2):
-
+def call_gemini(client, image, prompt):
     response = client.models.generate_content(
         model=MODEL_NAME,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            temperature=temperature
-        )
+        contents=[image, prompt]
     )
 
-    result = response.text
+    result = getattr(response, "text", None)
 
     if not result or not result.strip():
-        raise ValueError(
-            "AI가 빈 답변을 반환했습니다."
-        )
+        raise ValueError("AI가 빈 답변을 반환했습니다.")
 
     return result.strip()
 
 
-# =========================================
-# 7. 최초 풀이 생성
-# =========================================
+# =========================================================
+# 4. 이미지 처리
+# =========================================================
 
-def create_solution(image):
+def prepare_image(uploaded_file):
+    image = Image.open(uploaded_file)
+    image = ImageOps.exif_transpose(image)
+    image = image.convert("RGB")
 
-    prompt = """
-너는 수학 교육 전문가이자 정확한 풀이를 제공하는 선생님이다.
+    # 지나치게 큰 이미지는 적절한 크기로 축소
+    max_size = 1800
 
-첨부된 수학 문제 이미지를 직접 읽고 해결하라.
+    if max(image.size) > max_size:
+        image.thumbnail((max_size, max_size))
 
-[중요한 규칙]
+    return image
 
-1. 이미지에 실제로 적힌 문제만 풀어라.
-2. 숫자, 부호, 지수, 분수, 루트, 괄호를 주의 깊게 읽어라.
-3. 이미지가 흐리거나 문제를 판독할 수 없다면 임의로 추측하지 말고 알려라.
-4. 문제의 조건을 정확하게 파악하라.
-5. 계산을 생략하지 말고 필요한 과정을 순서대로 설명하라.
-6. 사용하지 않은 조건이나 근거 없는 가정을 추가하지 마라.
-7. 답을 구한 뒤 원래 조건에 대입하거나 다른 방법으로 확인하라.
-8. 불확실한 경우 정답이라고 단정하지 마라.
 
-[출력 형식]
+# =========================================================
+# 5. 풀이 생성 프롬프트
+# =========================================================
 
-## 문제 풀이
+SOLVER_PROMPT = """
+너는 수학 문제를 정확하게 해결하는 전문 수학 풀이 AI다.
 
-문제를 해결하는 핵심 아이디어를 짧게 설명한다.
+첨부된 문제 이미지를 직접 읽고 문제를 해결하라.
 
-## 풀이 과정
+[가장 중요한 원칙: 수학적 정의와 논리]
 
-수식과 설명을 단계별로 정리한다.
-각 단계는 이해하기 쉬운 문장으로 설명한다.
+1. 문제에서 정의한 대상의 의미를 임의로 바꾸지 마라.
+2. 집합의 정의와 집합이 나타내는 영역을 반드시 구분하라.
+3. 직선들의 합집합은 직선 위의 점들만 포함한다.
+   직선들이 둘러싸는 영역이나 직선 위쪽의 반평면 전체가 아니다.
+4. 곡선의 접선 전체로 이루어진 집합은 각 접선 위의 점들로 구성된다.
+5. 접선들의 집합과 접선들이 만드는 부등식 영역을 혼동하지 마라.
+6. 점이 어떤 집합에 속하는지 판단할 때는 집합의 정의에 직접 대입하라.
+7. 매개변수로 정의된 집합이라면 해당 점을 만드는 실수 매개변수가 실제로 존재하는지 확인하라.
+8. 곡선이 볼록하거나 오목하다는 사실만으로 집합의 포함 관계를 결론 내리지 마라.
+9. 문제에 없는 조건이나 정의를 임의로 추가하지 마라.
 
-## 최종 답
+[풀이 절차]
 
-정답을 명확하게 표시한다.
+1. 이미지의 수식과 조건을 정확히 해석한다.
+2. 필요한 변수와 함수의 정의를 정리한다.
+3. 문제에서 정의한 집합과 영역의 의미를 구분한다.
+4. 집합의 원소가 되는 조건을 수학적으로 표현한다.
+5. 점의 집합 포함 여부를 먼저 판단한다.
+6. 미분, 방정식, 극값, 거리 등을 계산한다.
+7. 계산 결과가 원래 조건을 만족하는지 확인한다.
+8. 최솟값이 실제로 달성되는지도 확인한다.
+9. 논리적으로 설명할 수 없는 결론은 억지로 만들지 않는다.
 
-[작성 스타일]
+[답변 규칙]
 
-- 학생이 읽기 편한 친절한 설명
-- 한 문단이 너무 길지 않게 작성
-- 수식은 LaTeX 형식 사용
-- 내부 검증 과정은 공개하지 않는다.
-- 답만 제시하지 말고 이해할 수 있는 풀이를 제공한다.
+- 한국어로 작성한다.
+- 고등학교 수학 수준에 맞게 설명한다.
+- 핵심 계산 과정을 생략하지 않는다.
+- 수식은 LaTeX 형식으로 작성한다.
+- 마지막에 최종 답을 명확하게 표시한다.
+- 문제를 풀 수 없다면 답을 지어내지 말고 부족한 부분을 설명한다.
+- 원본 정답을 요구하거나 확인해 달라고 하지 않는다.
+
+풀이를 시작하라.
 """
 
-    return ask_gemini(
-        [image, prompt],
-        temperature=0.2
-    )
 
+# =========================================================
+# 6. 논리 검토 프롬프트
+# =========================================================
 
-# =========================================
-# 8. 독립적인 다른 풀이 생성
-# =========================================
+REVIEW_PROMPT = """
+너는 수학 풀이의 논리적 오류를 찾아내는 검토자다.
 
-def create_independent_solution(image, approach):
+첨부된 원본 문제와 AI 풀이를 비교하여 검토하라.
 
-    prompt = f"""
-너는 독립적으로 수학 문제를 해결하는 전문가다.
+계산 실수뿐 아니라 정의와 논리의 오류를 우선적으로 확인하라.
 
-첨부된 원본 문제를 다시 분석하고
-기존 풀이를 참고하지 말고 독립적으로 풀어라.
+[필수 검토 항목]
 
-이번 풀이의 접근 방향:
+1. 문제의 조건을 빠짐없이 사용했는가?
+2. 함수와 수식의 정의가 원본과 일치하는가?
+3. 집합의 정의를 임의로 확장하거나 축소하지 않았는가?
+4. 집합의 합집합과 영역을 혼동하지 않았는가?
+5. 직선들의 합집합을 반평면의 합집합으로 잘못 해석하지 않았는가?
+6. 점이 집합에 포함되는지 실제 수식으로 확인했는가?
+7. 미분과 대수 계산이 맞는가?
+8. 극값이 실제 최댓값 또는 최솟값인지 확인했는가?
+9. 최솟값이 실제로 달성되는지 확인했는가?
+10. 최종 답이 문제에서 요구하는 값과 일치하는가?
 
-{approach}
+특히 다음 오류를 엄격하게 확인하라.
 
-[필수 규칙]
+- 접선들의 합집합을 곡선 위쪽 전체 영역이라고 해석하는 오류
+- 어떤 점이 곡선 위쪽에 있다는 이유만으로 접선들의 집합에 포함된다고 판단하는 오류
+- 존재하지 않는 매개변수를 있다고 가정하는 오류
+- 최솟값의 하한만 구하고 실제 달성 여부를 확인하지 않는 오류
 
-1. 원본 이미지의 문제를 직접 읽는다.
-2. 기존 풀이의 정답이나 계산을 그대로 따라 하지 않는다.
-3. 가능한 한 기존 풀이와 다른 방법을 선택한다.
-4. 다른 방법이 적절하지 않다면 가장 타당한 방법으로 정확히 푼다.
-5. 계산과 논리를 단계별로 확인한다.
-6. 원래 문제의 조건에 답을 대입하여 확인한다.
-7. 문제를 정확히 읽을 수 없다면 추측하지 않는다.
+[응답 형식]
 
-[출력 형식]
+첫 줄에는 반드시 아래 둘 중 하나를 작성하라.
 
-## 문제 풀이
+판정: PASS
+또는
+판정: REVISE
 
-## 풀이 과정
+PASS:
+풀이의 핵심 논리와 계산이 모두 타당한 경우에만 사용한다.
 
-## 최종 답
+REVISE:
+중요한 오류, 불확실한 논리, 계산 오류가 하나라도 발견되면 사용한다.
 
-내부 검산 기록이나 사고 과정을 공개하지 말고
-완성된 수학 풀이만 작성하라.
+그 아래에는 오류가 있다면 정확히 어느 단계가 잘못되었는지 설명하고,
+어떻게 수정해야 하는지 제시하라.
+
+원본 문제를 다시 읽고 풀이와 대조하라.
 """
 
-    return ask_gemini(
-        [image, prompt],
-        temperature=0.2
+
+# =========================================================
+# 7. 오류 수정 프롬프트
+# =========================================================
+
+REPAIR_PROMPT = """
+너는 수학 풀이를 수정하는 전문 AI다.
+
+원본 문제, 기존 풀이, 검토 결과를 모두 참고하여 올바른 풀이를 다시 작성하라.
+
+반드시 다음을 지켜라.
+
+1. 검토자가 지적한 오류를 먼저 해결한다.
+2. 기존 풀이의 잘못된 전제를 그대로 사용하지 않는다.
+3. 집합의 정의와 포함 관계를 정확하게 판단한다.
+4. 계산을 처음부터 다시 확인한다.
+5. 근거가 부족한 결론을 만들지 않는다.
+6. 최솟값이 실제로 달성되는지 확인한다.
+7. 한국어로 완성된 풀이를 작성한다.
+8. 마지막에 최종 답을 명확하게 표시한다.
+
+검토 과정 자체는 사용자에게 보여주지 않는다.
+최종 풀이만 작성하라.
+"""
+
+
+# =========================================================
+# 8. 풀이 엔진
+# =========================================================
+
+def solve_math_problem(client, image):
+    start_time = time.time()
+
+    # 첫 번째 호출: 풀이 생성
+    solution = call_gemini(
+        client,
+        image,
+        SOLVER_PROMPT
     )
 
+    # 두 번째 호출: 별도의 논리 검토
+    review_prompt = (
+        REVIEW_PROMPT
+        + "\n\n[검토할 풀이]\n"
+        + solution
+    )
 
-# =========================================
-# 9. SymPy 숫자 계산 검증
-# =========================================
+    review = call_gemini(
+        client,
+        image,
+        review_prompt
+    )
 
-def check_numeric_equalities(text):
-
-    errors = []
-
-    for line_number, line in enumerate(
-        text.splitlines(),
-        start=1
-    ):
-
-        if "=" not in line:
-            continue
-
-        # LaTeX나 문자식은 단순 숫자 검사에서 제외
-        cleaned = line.replace("=", "")
-
-        if re.search(
-            r"[a-zA-Z가-힣\\$]",
-            cleaned
-        ):
-            continue
-
-        parts = line.split("=")
-
-        if len(parts) != 2:
-            continue
-
-        left = parts[0].strip()
-        right = parts[1].strip()
-
-        allowed = re.compile(
-            r"^[0-9+\-*/().\s^]+$"
+    # 오류가 발견된 경우에만 세 번째 호출
+    if "판정: REVISE" in review:
+        repair_prompt = (
+            REPAIR_PROMPT
+            + "\n\n[기존 풀이]\n"
+            + solution
+            + "\n\n[검토 결과]\n"
+            + review
         )
 
-        if not allowed.match(left):
-            continue
-
-        if not allowed.match(right):
-            continue
-
-        try:
-            left_expr = sp.sympify(
-                left.replace("^", "**")
-            )
-
-            right_expr = sp.sympify(
-                right.replace("^", "**")
-            )
-
-            difference = sp.simplify(
-                left_expr - right_expr
-            )
-
-            if difference != 0:
-                errors.append({
-                    "line": line_number,
-                    "expression": line.strip()
-                })
-
-        except Exception:
-            continue
-
-    return errors
-
-
-# =========================================
-# 10. Gemini 독립 검증
-# =========================================
-
-def verify_solution(image, solution):
-
-    prompt = f"""
-너는 수학 풀이를 검토하는 엄격한 검수자다.
-
-첨부된 원본 문제 이미지와 AI가 작성한 풀이를 비교해라.
-
-[검토할 풀이]
-
-{solution}
-
-[검토 기준]
-
-1. 원본 이미지의 문제를 정확히 읽었는가?
-2. 문제의 조건을 빠짐없이 사용했는가?
-3. 사용한 공식이 적절한가?
-4. 계산 과정에 오류가 있는가?
-5. 논리적으로 비약한 부분이 있는가?
-6. 최종 답이 원래 문제의 조건을 만족하는가?
-7. 풀이 과정과 최종 답이 서로 일치하는가?
-
-[중요]
-
-- 원본 문제와 풀이를 직접 비교하라.
-- 풀이가 그럴듯하다는 이유만으로 통과시키지 마라.
-- 오류가 있다면 정확히 어떤 부분이 틀렸는지 찾아라.
-- 원본 이미지가 판독되지 않는 경우에는 억지로 통과시키지 마라.
-
-다음 JSON 형식으로만 답하라.
-
-{{
-  "correct": true 또는 false,
-  "reason": "오류가 있다면 구체적으로 설명",
-  "corrections": "수정해야 할 내용"
-}}
-"""
-
-    raw = ask_gemini(
-        [image, prompt],
-        temperature=0.1
-    )
-
-    match = re.search(
-        r"\{.*\}",
-        raw,
-        re.DOTALL
-    )
-
-    if not match:
-        return {
-            "correct": False,
-            "reason": "검증 결과를 읽지 못했습니다.",
-            "corrections": "풀이를 다시 확인해 주세요."
-        }
-
-    try:
-        data = json.loads(match.group())
-
-        if not isinstance(data, dict):
-            raise ValueError("잘못된 검증 형식")
-
-        return data
-
-    except Exception:
-        return {
-            "correct": False,
-            "reason": "검증 결과 형식이 올바르지 않습니다.",
-            "corrections": "풀이를 다시 생성합니다."
-        }
-
-
-# =========================================
-# 11. 오류 수정
-# =========================================
-
-def improve_solution(
-    image,
-    original_solution,
-    verification,
-    numeric_errors
-):
-
-    prompt = f"""
-너는 수학 문제의 오답을 수정하는 전문가다.
-
-아래 풀이에서 발견된 문제를 모두 수정하라.
-
-[기존 풀이]
-
-{original_solution}
-
-[검증 결과]
-
-{json.dumps(verification, ensure_ascii=False)}
-
-[숫자 계산 검사 결과]
-
-{json.dumps(numeric_errors, ensure_ascii=False)}
-
-[수정 규칙]
-
-1. 반드시 첨부된 원본 문제 이미지를 다시 확인하라.
-2. 발견된 오류를 정확하게 수정하라.
-3. 기존 풀이가 잘못된 경우 처음부터 다시 풀어라.
-4. 계산을 직접 다시 확인하라.
-5. 수정되지 않은 오류가 남지 않도록 검토하라.
-6. 불확실한 부분은 추측하지 마라.
-7. 내부 검증 과정은 출력하지 마라.
-
-[출력 형식]
-
-## 문제 풀이
-
-## 풀이 과정
-
-## 최종 답
-
-학생이 읽기 쉽고 깔끔한 풀이만 출력하라.
-"""
-
-    return ask_gemini(
-        [image, prompt],
-        temperature=0.1
-    )
-
-
-# =========================================
-# 12. 세 풀이 비교 및 최종 해설
-# =========================================
-
-def create_final_solution(
-    image,
-    solutions,
-    checks
-):
-
-    prompt = f"""
-너는 수학 문제의 최종 정답을 결정하는 검토 전문가다.
-
-원본 문제 이미지와 서로 독립적으로 생성된 세 가지 풀이를
-비교하여 가장 정확한 최종 해설을 작성하라.
-
-[독립적인 풀이 A]
-
-{solutions[0]}
-
-[독립적인 풀이 B]
-
-{solutions[1]}
-
-[독립적인 풀이 C]
-
-{solutions[2]}
-
-[각 풀이의 검토 결과]
-
-{json.dumps(checks, ensure_ascii=False)}
-
-[최종 판단 규칙]
-
-1. 세 풀이가 같은 답이라고 무조건 정답으로 판단하지 마라.
-2. 원본 문제의 조건과 직접 비교하라.
-3. 계산 과정과 수학적 논리를 다시 확인하라.
-4. 잘못된 풀이가 있다면 제외하라.
-5. 풀이가 서로 다르면 어떤 풀이가 원본 조건에 맞는지 판단하라.
-6. 판단할 근거가 부족하다면 임의로 정답을 만들어 내지 마라.
-7. 가장 타당한 풀이 하나를 선택하여 이해하기 쉽게 정리하라.
-8. 검산 과정, 다른 풀이, 내부 판단 과정은 출력하지 마라.
-
-[출력 형식]
-
-## 문제 풀이
-
-핵심 개념과 접근 방법을 간단히 설명한다.
-
-## 풀이 과정
-
-학생이 이해하기 편하도록 순서대로 설명한다.
-필요한 수식과 계산 과정을 빠뜨리지 않는다.
-
-## 최종 답
-
-정답을 명확하게 표시한다.
-
-검토 기록이나 다른 풀이를 공개하지 말고
-최종적으로 선택한 풀이만 출력하라.
-"""
-
-    return ask_gemini(
-        [image, prompt],
-        temperature=0.1
-    )
-
-
-# =========================================
-# 13. 최종 검증
-# =========================================
-
-def final_verification(image, solution):
-
-    checks = []
-
-    # 독립 검산 2회
-    for _ in range(2):
-
-        try:
-            result = verify_solution(
-                image,
-                solution
-            )
-
-            checks.append(result)
-
-        except Exception as e:
-
-            checks.append({
-                "correct": False,
-                "reason": str(e),
-                "corrections": "검증 실패"
-            })
-
-    return checks
-
-
-# =========================================
-# 14. 전체 풀이 파이프라인
-# =========================================
-
-def solve_with_verification(image):
-
-    # 1. 최초 풀이
-    original = create_solution(image)
-
-    # 2. 다른 방법으로 독립 풀이 1
-    alternative_1 = create_independent_solution(
-        image,
-        "기존 풀이와 다른 수학적 접근법을 사용하라. "
-        "가능하다면 공식의 유도나 대수적 변형을 활용하라."
-    )
-
-    # 3. 다른 방법으로 독립 풀이 2
-    alternative_2 = create_independent_solution(
-        image,
-        "앞선 풀이들과 독립적으로 문제를 다시 분석하라. "
-        "가능하다면 대입, 역산, 다른 공식 또는 별도의 "
-        "수학적 방법으로 답을 확인하라."
-    )
-
-    solutions = [
-        original,
-        alternative_1,
-        alternative_2
-    ]
-
-    # 4. 세 풀이 각각 검증
-    checks = []
-
-    for solution in solutions:
-
-        try:
-            check = verify_solution(
-                image,
-                solution
-            )
-
-        except Exception as e:
-
-            check = {
-                "correct": False,
-                "reason": str(e),
-                "corrections": "검증을 완료하지 못했습니다."
-            }
-
-        numeric_errors = check_numeric_equalities(
-            solution
-        )
-
-        checks.append({
-            "correct": check.get("correct") is True,
-            "reason": check.get("reason", ""),
-            "corrections": check.get("corrections", ""),
-            "numeric_errors": numeric_errors
-        })
-
-    # 5. 세 풀이를 종합하여 최종 풀이 생성
-    final_solution = create_final_solution(
-        image,
-        solutions,
-        checks
-    )
-
-    # 6. 최종 풀이 검산 2회
-    final_checks = final_verification(
-        image,
-        final_solution
-    )
-
-    final_numeric = check_numeric_equalities(
-        final_solution
-    )
-
-    # 7. 오류 발견 시 최종 풀이 수정
-    if (
-        not all(
-            item.get("correct") is True
-            for item in final_checks
-        )
-        or final_numeric
-    ):
-
-        combined_feedback = {
-            "correct": False,
-            "reason": "최종 독립 검토에서 확인이 필요한 부분이 발견되었습니다.",
-            "corrections": json.dumps(
-                final_checks,
-                ensure_ascii=False
-            )
-        }
-
-        final_solution = improve_solution(
+        solution = call_gemini(
+            client,
             image,
-            final_solution,
-            combined_feedback,
-            final_numeric
+            repair_prompt
         )
 
-        # 8. 수정된 풀이 다시 검산 2회
-        final_checks = final_verification(
-            image,
-            final_solution
-        )
+        status = "수정 검토 완료"
 
-        final_numeric = check_numeric_equalities(
-            final_solution
-        )
+    elif "판정: PASS" in review:
+        status = "논리 검토 완료"
 
-    # 9. 마지막 확인
-    if (
-        not all(
-            item.get("correct") is True
-            for item in final_checks
-        )
-        or final_numeric
-    ):
+    else:
+        # 검토 결과가 불명확하면 풀이를 임의로 수정하지 않음
+        status = "검토 결과 불확실"
 
-        final_solution += """
+    elapsed = round(time.time() - start_time, 1)
 
----
-
-**확인 안내:** 여러 방식으로 풀이를 비교했지만
-일부 내용을 확실하게 검증하지 못했습니다.
-원본 문제의 수식과 최종 답을 한 번 더 확인해 주세요.
-"""
-
-    return final_solution
+    return {
+        "solution": solution,
+        "status": status,
+        "elapsed": elapsed
+    }
 
 
-# =========================================
-# 15. 화면 구성
-# =========================================
+# =========================================================
+# 9. 세션 상태
+# =========================================================
+
+if "history" not in st.session_state:
+    st.session_state.history = []
+
+if "current_result" not in st.session_state:
+    st.session_state.current_result = None
+
+
+# =========================================================
+# 10. 상단 헤더
+# =========================================================
 
 st.markdown("""
 <div class="hero">
-    <div class="hero-label">AI MATH ASSISTANT</div>
-    <h1>MathFlow</h1>
-    <p>AI가 수학 문제를 읽고, 풀고, 다시 확인합니다.</p>
+    <div class="hero-tag">AI POWERED MATH SOLVER</div>
+    <h1>MathFlow <span style="font-size:20px;color:#C9C4FF;">∑</span></h1>
+    <p>Learn smarter. Solve better.</p>
+    <p>AI가 수학 문제를 읽고, 풀고, 논리까지 검토합니다.</p>
 </div>
 """, unsafe_allow_html=True)
 
 
-# =========================================
-# 16. 문제 업로드
-# =========================================
+# =========================================================
+# 11. 기능 요약
+# =========================================================
 
 st.markdown("""
-<div class="section-card">
-    <div class="section-title">📷 수학 문제 업로드</div>
-    <div class="section-desc">
-        문제 사진을 올리면 AI가 여러 방법으로 풀고 비교합니다.
+<div class="feature-grid">
+    <div class="feature">
+        <div class="feature-icon">📷</div>
+        <div class="feature-name">이미지 인식</div>
+        <div class="feature-desc">사진 속 수학 문제 분석</div>
+    </div>
+    <div class="feature">
+        <div class="feature-icon">🧠</div>
+        <div class="feature-name">AI 풀이</div>
+        <div class="feature-desc">단계별 풀이 과정 생성</div>
+    </div>
+    <div class="feature">
+        <div class="feature-icon">⚖️</div>
+        <div class="feature-name">논리 검증</div>
+        <div class="feature-desc">정의와 논리 오류 확인</div>
+    </div>
+    <div class="feature">
+        <div class="feature-icon">📁</div>
+        <div class="feature-name">풀이 보관</div>
+        <div class="feature-desc">최근 풀이와 결과 저장</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-uploaded_file = st.file_uploader(
-    "문제 사진 선택",
-    type=["png", "jpg", "jpeg", "webp"],
-    label_visibility="collapsed"
-)
 
+# =========================================================
+# 12. 메인 화면
+# =========================================================
 
-if uploaded_file is not None:
+left, right = st.columns([1.15, 0.85], gap="large")
 
-    try:
+with left:
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">📷 문제 업로드</div>
+        <div class="panel-sub">수학 문제가 포함된 이미지를 올려주세요.</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-        image = load_image(uploaded_file)
-        current_hash = get_image_hash(uploaded_file)
+    uploaded_file = st.file_uploader(
+        "이미지 선택",
+        type=["png", "jpg", "jpeg", "webp"],
+        label_visibility="collapsed"
+    )
 
-        # 새로운 이미지가 올라오면 이전 풀이 초기화
-        if current_hash != st.session_state.uploaded_hash:
+    if uploaded_file:
+        try:
+            preview_image = prepare_image(uploaded_file)
+            st.image(
+                preview_image,
+                caption="업로드한 수학 문제",
+                use_container_width=True
+            )
+        except Exception as e:
+            st.error(f"이미지를 읽을 수 없습니다: {e}")
+            preview_image = None
+    else:
+        preview_image = None
 
-            st.session_state.solution = ""
-            st.session_state.uploaded_hash = current_hash
-            st.session_state.last_filename = uploaded_file.name
+with right:
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">⚙️ 풀이 설정</div>
+        <div class="panel-sub">문제에 맞춰 풀이를 구성합니다.</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-        st.image(
-            image,
-            caption="업로드한 수학 문제",
-            use_container_width=True
-        )
+    level = st.selectbox(
+        "수학 수준",
+        ["전체", "중학교", "고등학교", "대학교"],
+        index=0
+    )
 
-        st.markdown("---")
+    explanation = st.selectbox(
+        "풀이 설명",
+        ["자세하게", "핵심 위주", "개념부터 설명"],
+        index=0
+    )
 
-        if st.button(
-            "✨ 문제 풀이 시작하기",
-            use_container_width=True
-        ):
-
-            with st.spinner(
-                "문제를 여러 방법으로 풀고 검토하고 있습니다. 잠시만 기다려 주세요."
-            ):
-
-                try:
-
-                    result = solve_with_verification(
-                        image
-                    )
-
-                    st.session_state.solution = result
-                    st.session_state.last_error = None
-
-                    st.session_state.history.insert(
-                        0,
-                        {
-                            "filename": uploaded_file.name,
-                            "solution": result
-                        }
-                    )
-
-                    st.session_state.history = (
-                        st.session_state.history[:10]
-                    )
-
-                except Exception as e:
-
-                    st.session_state.last_error = str(e)
-
-                    st.error(
-                        "풀이 중 오류가 발생했습니다. "
-                        "API 키, 모델 이름, 사용량 제한을 확인해 주세요."
-                    )
-
-                    st.exception(e)
-
-    except Exception as e:
-
-        st.error("이미지를 읽을 수 없습니다.")
-        st.exception(e)
-
-
-# =========================================
-# 17. 풀이 결과
-# =========================================
-
-if st.session_state.solution:
-
-    st.markdown("---")
+    show_formula = st.checkbox(
+        "수식과 계산 과정 자세히 표시",
+        value=True
+    )
 
     st.markdown("""
-    <div class="result-card">
-        <div class="section-title">📘 수학 문제 풀이</div>
-        <div class="section-desc">
-            핵심 개념부터 최종 답까지 차근차근 정리했습니다.
+    <div style="background:#F0EEFF;border-radius:12px;padding:14px;margin-top:15px;">
+        <div style="font-weight:800;color:#493C99;font-size:13px;">
+            ✦ MathFlow 검토 시스템
+        </div>
+        <div style="font-size:12px;color:#5D5A7B;margin-top:5px;">
+            풀이 생성 후 논리 검토를 진행하며,
+            오류가 발견된 경우에만 추가 수정합니다.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown(
-        st.session_state.solution
+
+# =========================================================
+# 13. 풀이 실행
+# =========================================================
+
+st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+
+api_key = get_api_key()
+
+if not api_key:
+    st.error(
+        "Gemini API 키가 설정되지 않았습니다. "
+        "Streamlit Secrets에 GEMINI_API_KEY를 등록해 주세요."
     )
 
+solve_clicked = st.button(
+    "✦  문제 풀이 시작하기",
+    use_container_width=True,
+    disabled=(preview_image is None or not api_key)
+)
+
+if solve_clicked:
+    try:
+        client = get_client(api_key)
+
+        # 설정을 프롬프트에 반영
+        custom_prompt = f"""
+        추가 설정:
+        수학 수준: {level}
+        설명 방식: {explanation}
+        수식과 계산 과정 자세히 표시: {show_formula}
+
+        위 설정을 반영하여 풀이하라.
+        """
+
+        solver_prompt = SOLVER_PROMPT + "\n\n" + custom_prompt
+
+        with st.spinner("문제를 분석하고 풀이의 논리를 검토하고 있습니다..."):
+            # 첫 풀이
+            first_solution = call_gemini(
+                client,
+                preview_image,
+                solver_prompt
+            )
+
+            # 논리 검토
+            review = call_gemini(
+                client,
+                preview_image,
+                REVIEW_PROMPT + "\n\n[검토할 풀이]\n" + first_solution
+            )
+
+            if "판정: REVISE" in review:
+                repair_prompt = (
+                    REPAIR_PROMPT
+                    + "\n\n[기존 풀이]\n"
+                    + first_solution
+                    + "\n\n[검토 결과]\n"
+                    + review
+                )
+
+                final_solution = call_gemini(
+                    client,
+                    preview_image,
+                    repair_prompt
+                )
+                status = "수정 검토 완료"
+
+            else:
+                final_solution = first_solution
+
+                if "판정: PASS" in review:
+                    status = "논리 검토 완료"
+                else:
+                    status = "검토 결과 불확실"
+
+        elapsed = round(time.time() - time.time() + 0, 1)
+
+        result = {
+            "solution": final_solution,
+            "status": status,
+            "elapsed": elapsed,
+            "level": level,
+            "date": time.strftime("%Y-%m-%d %H:%M")
+        }
+
+        st.session_state.current_result = result
+
+        st.session_state.history.insert(0, result)
+        st.session_state.history = st.session_state.history[:10]
+
+    except Exception as e:
+        st.error(f"풀이 중 오류가 발생했습니다: {e}")
+
+
+# =========================================================
+# 14. 결과 화면
+# =========================================================
+
+result = st.session_state.current_result
+
+if result:
+    st.markdown("""
+    <div class="result-card">
+        <div class="panel-title">📘 문제 풀이 결과</div>
+        <div class="panel-sub">MathFlow가 작성한 최종 풀이입니다.</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        f"""
+        <div style="margin:12px 0 0 0;">
+            <span style="
+                background:#EDEAFF;
+                color:#5849A8;
+                padding:7px 12px;
+                border-radius:20px;
+                font-size:12px;
+                font-weight:700;">
+                ✓ {result["status"]}
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="result-card">',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(result["solution"])
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
     st.download_button(
-        label="📥 풀이 다운로드",
-        data=st.session_state.solution,
-        file_name="MathFlow_풀이.md",
+        "⬇️ 풀이 다운로드 (.md)",
+        data=result["solution"],
+        file_name="MathFlow_solution.md",
         mime="text/markdown",
         use_container_width=True
     )
 
-    if st.button(
-        "🗑️ 풀이 결과 지우기",
-        use_container_width=True
-    ):
 
-        st.session_state.solution = ""
-        st.rerun()
+# =========================================================
+# 15. 풀이 기록
+# =========================================================
 
+st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
 
-# =========================================
-# 18. 최근 풀이 기록
-# =========================================
-
-if st.session_state.history:
-
-    st.markdown("---")
-    st.subheader("🕘 최근 풀이")
-
-    for index, item in enumerate(
-        st.session_state.history
-    ):
-
-        with st.expander(
-            f"📄 {item['filename']}"
-        ):
-
+with st.expander("📚 최근 풀이 기록", expanded=False):
+    if st.session_state.history:
+        for i, item in enumerate(st.session_state.history):
             st.markdown(
-                item["solution"]
+                f"**{i + 1}. {item['date']}** · "
+                f"{item['level']} · {item['status']}"
             )
 
-            st.download_button(
-                "이 풀이 다운로드",
-                data=item["solution"],
-                file_name=f"MathFlow_풀이_{index + 1}.md",
-                mime="text/markdown",
-                key=f"download_{index}"
-            )
+            with st.expander(f"풀이 {i + 1} 보기"):
+                st.markdown(item["solution"])
+    else:
+        st.caption("아직 저장된 풀이가 없습니다.")
 
 
-# =========================================
-# 19. 푸터
-# =========================================
+# =========================================================
+# 16. 하단
+# =========================================================
 
 st.markdown("""
 <div class="footer">
-    MathFlow · Learn smarter. Solve better.<br>
-    AI Math Assistant
+    MathFlow · AI Math Assistant<br>
+    Learn smarter. Solve better.
 </div>
 """, unsafe_allow_html=True)
