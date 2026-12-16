@@ -33,7 +33,6 @@ st.markdown("""
 :root {
     --primary: #6657D9;
     --text: #20243A;
-    --muted: #778097;
     --line: #E9EAF2;
 }
 
@@ -112,7 +111,7 @@ html, body, [class*="css"] {
     margin-top: 4px;
 }
 
-.panel {
+.panel, .result-panel, .chat-panel {
     background: white;
     border: 1px solid #E9EAF2;
     border-radius: 18px;
@@ -160,12 +159,10 @@ div.stButton > button:hover {
     border: none;
 }
 
-.result-panel, .chat-panel {
-    background: white;
-    border: 1px solid #E9EAF2;
-    border-radius: 18px;
-    padding: 23px;
-    margin-top: 18px;
+.stDownloadButton button {
+    border-radius: 11px !important;
+    min-height: 43px !important;
+    font-weight: 700 !important;
 }
 
 .status-chip {
@@ -179,25 +176,17 @@ div.stButton > button:hover {
     margin: 3px 3px 3px 0;
 }
 
-.answer-highlight {
-    background: #F1EEFF;
-    border: 1px solid #E2DCFF;
-    border-radius: 13px;
-    padding: 14px 17px;
-    color: #45389C;
-    font-weight: 700;
-    margin: 15px 0;
-}
-
-.stMarkdown, .stMarkdown p, .stMarkdown li {
-    color: #252C43;
-}
-
 .footer {
     text-align: center;
     color: #737D92;
     font-size: 11px;
     margin-top: 35px;
+}
+
+div[data-testid="stChatMessage"] {
+    background: white;
+    border: 1px solid #E9EAF2;
+    border-radius: 13px;
 }
 
 @media(max-width: 700px) {
@@ -431,7 +420,13 @@ def solve_problem(client, image, level, explanation):
 # 10. AI 질문 기능
 # =====================================================
 
-def ask_about_problem(client, image, question, solution, chat_history):
+def ask_about_problem(
+    client,
+    image,
+    question,
+    solution,
+    chat_history
+):
 
     conversation = ""
 
@@ -439,10 +434,7 @@ def ask_about_problem(client, image, question, solution, chat_history):
         role = "사용자" if message["role"] == "user" else "AI"
         conversation += f"\n{role}: {message['content']}"
 
-    if solution:
-        solution_context = solution
-    else:
-        solution_context = "아직 생성된 풀이가 없습니다."
+    solution_context = solution or "아직 생성된 풀이가 없습니다."
 
     prompt = f"""
 너는 MathFlow의 수학 질문 도우미다.
@@ -460,44 +452,106 @@ def ask_about_problem(client, image, question, solution, chat_history):
 {question}
 
 [답변 규칙]
-
-1. 한국어로 친절하고 명확하게 답한다.
-2. 사용자가 질문한 부분에 집중한다.
+1. 한국어로 명확하게 답한다.
+2. 질문한 부분에 집중한다.
 3. 수학적 근거와 계산 과정을 설명한다.
-4. 필요한 경우 작은 예시를 들어 설명한다.
-5. 기존 풀이에 오류가 있다고 판단하면 솔직하게 지적한다.
-6. 기존 풀이가 틀렸을 가능성이 있으면 그대로 옹호하지 않는다.
+4. 필요한 경우 쉬운 예시를 들어 설명한다.
+5. 기존 풀이에 오류가 있으면 솔직하게 지적한다.
+6. 기존 풀이를 무조건 옹호하지 않는다.
 7. 원본 이미지의 조건을 우선한다.
 8. 모르는 내용은 아는 척하지 않는다.
-9. 사용자가 다른 풀이를 요청하면 다른 접근법을 제시한다.
-10. 질문에 직접 답하고 불필요하게 전체 풀이를 반복하지 않는다.
+9. 다른 풀이를 요청하면 다른 접근법을 제시한다.
+10. 불필요하게 전체 풀이를 반복하지 않는다.
 """
 
     return ask_gemini(client, image, prompt)
 
 
 # =====================================================
-# 11. 세션 상태
+# 11. 비슷한 문제 생성 기능
 # =====================================================
 
-if "history" not in st.session_state:
-    st.session_state.history = []
+def generate_similar_problems(
+    client,
+    image,
+    solution,
+    count,
+    difficulty
+):
 
-if "result" not in st.session_state:
-    st.session_state.result = None
+    prompt = f"""
+너는 수학 문제를 만드는 전문 출제자다.
 
-if "problem_image" not in st.session_state:
-    st.session_state.problem_image = None
+첨부된 원본 문제 이미지와 풀이를 분석하여
+원본과 비슷한 유형의 새로운 문제를 만들어라.
 
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = []
+[원본 문제의 풀이]
+{solution}
 
-if "last_upload_name" not in st.session_state:
-    st.session_state.last_upload_name = None
+[생성 설정]
+- 생성 개수: {count}개
+- 난이도: {difficulty}
+
+[문제 생성 원칙]
+
+1. 원본 문제의 핵심 개념과 출제 의도를 유지한다.
+2. 원본 문제의 숫자, 조건, 상황 등을 적절히 바꾼다.
+3. 단순히 숫자만 바꾸는 문제에 그치지 말고
+   같은 개념을 활용하는 새로운 문제도 포함한다.
+4. 원본 문제의 조건을 빠뜨리지 않는다.
+5. 정답이 존재하고 풀이 가능한 문제만 만든다.
+6. 문제에 모순이나 불필요한 조건이 없어야 한다.
+7. 난이도 설정을 반드시 반영한다.
+8. 원본 문제를 그대로 복사하지 않는다.
+9. 각 문제를 독립적으로 검토한다.
+10. 계산 결과와 최종 정답이 일치하는지 확인한다.
+11. 확실히 검증하지 못한 문제는 생성하지 않는다.
+
+[출력 형식]
+
+각 문제마다 다음 형식을 지켜라.
+
+## 문제 1
+문제 내용
+
+### 정답
+정답
+
+### 풀이
+단계별 풀이 과정
+
+### 핵심 개념
+사용된 수학 개념
+
+위 형식을 생성 개수만큼 반복한다.
+
+한국어로 작성하고 수식은 LaTeX를 사용한다.
+문제와 정답을 명확히 구분하라.
+"""
+
+    return ask_gemini(client, image, prompt)
 
 
 # =====================================================
-# 12. 헤더
+# 12. 세션 상태
+# =====================================================
+
+defaults = {
+    "history": [],
+    "result": None,
+    "problem_image": None,
+    "chat_history": [],
+    "similar_result": None,
+    "last_upload_name": None
+}
+
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+# =====================================================
+# 13. 헤더
 # =====================================================
 
 st.markdown("""
@@ -511,7 +565,7 @@ st.markdown("""
 
 
 # =====================================================
-# 13. 기능 소개
+# 14. 기능 소개
 # =====================================================
 
 st.markdown("""
@@ -527,21 +581,21 @@ st.markdown("""
         <div class="feature-desc">단계별 풀이 과정 생성</div>
     </div>
     <div class="feature-card">
-        <div class="feature-icon">⚖️</div>
-        <div class="feature-title">논리 오류 검토</div>
-        <div class="feature-desc">별도 AI 검토 과정</div>
-    </div>
-    <div class="feature-card">
         <div class="feature-icon">💬</div>
         <div class="feature-title">AI에게 질문</div>
         <div class="feature-desc">풀이에 대해 자유롭게 질문</div>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">✏️</div>
+        <div class="feature-title">비슷한 문제 생성</div>
+        <div class="feature-desc">새로운 연습 문제와 해설</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
 
 # =====================================================
-# 14. 업로드 및 설정
+# 15. 업로드 및 설정
 # =====================================================
 
 left, right = st.columns([1.15, 0.85], gap="large")
@@ -569,6 +623,7 @@ with left:
 
             st.session_state.result = None
             st.session_state.chat_history = []
+            st.session_state.similar_result = None
             st.session_state.last_upload_name = uploaded_file.name
 
         try:
@@ -614,17 +669,17 @@ with right:
         padding:15px;
         margin-top:15px;">
         <div style="font-weight:800;color:#5144A8;font-size:13px;">
-            ✦ AI 질문 기능
+            ✦ MathFlow AI
         </div>
         <div style="font-size:12px;color:#514D72;margin-top:6px;">
-            풀이가 끝난 뒤 궁금한 부분을 자유롭게 질문할 수 있습니다.
+            풀이, 질문, 유사 문제 생성을 한곳에서 이용하세요.
         </div>
     </div>
     """, unsafe_allow_html=True)
 
 
 # =====================================================
-# 15. 풀이 실행
+# 16. API 키
 # =====================================================
 
 api_key = get_api_key()
@@ -634,6 +689,11 @@ if not api_key:
         "Gemini API 키가 설정되지 않았습니다. "
         ".streamlit/secrets.toml 파일을 확인하세요."
     )
+
+
+# =====================================================
+# 17. 풀이 실행
+# =====================================================
 
 st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
@@ -662,6 +722,7 @@ if solve_clicked:
 
         st.session_state.result = result
         st.session_state.chat_history = []
+        st.session_state.similar_result = None
 
         st.session_state.history.insert(
             0,
@@ -682,7 +743,7 @@ if solve_clicked:
 
 
 # =====================================================
-# 16. 풀이 결과
+# 18. 풀이 결과
 # =====================================================
 
 result = st.session_state.result
@@ -718,7 +779,91 @@ if result:
 
 
 # =====================================================
-# 17. AI 질문 영역
+# 19. 비슷한 문제 생성 UI
+# =====================================================
+
+if result and st.session_state.problem_image is not None:
+
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">✏️ 비슷한 문제 만들기</div>
+        <div class="panel-caption">
+            방금 푼 문제와 비슷한 새로운 연습 문제를 생성합니다.
+            각 문제의 정답과 풀이도 함께 제공됩니다.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    similar_col1, similar_col2 = st.columns(2)
+
+    with similar_col1:
+        similar_count = st.selectbox(
+            "문제 개수",
+            [1, 2, 3, 4, 5],
+            index=2,
+            key="similar_count"
+        )
+
+    with similar_col2:
+        similar_difficulty = st.selectbox(
+            "문제 난이도",
+            ["원본과 비슷하게", "조금 쉽게", "조금 어렵게", "단계별로"],
+            key="similar_difficulty"
+        )
+
+    generate_clicked = st.button(
+        "✦ 비슷한 문제 생성하기",
+        use_container_width=True,
+        disabled=not api_key
+    )
+
+    if generate_clicked:
+
+        try:
+            client = get_client(api_key)
+
+            with st.spinner(
+                f"비슷한 문제 {similar_count}개를 만들고 있습니다..."
+            ):
+
+                similar_text = generate_similar_problems(
+                    client,
+                    st.session_state.problem_image,
+                    result["solution"],
+                    similar_count,
+                    similar_difficulty
+                )
+
+            st.session_state.similar_result = similar_text
+            st.success("새로운 연습 문제가 생성되었습니다.")
+
+        except Exception as e:
+            st.error(f"문제 생성 중 오류가 발생했습니다: {e}")
+
+    if st.session_state.similar_result:
+
+        st.markdown("""
+        <div class="result-panel">
+            <div class="panel-title">📝 생성된 연습 문제</div>
+            <div class="panel-caption">
+                각 문제의 정답과 풀이를 확인해 보세요.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown(st.session_state.similar_result)
+
+        st.download_button(
+            "⬇️ 비슷한 문제 다운로드",
+            data=st.session_state.similar_result,
+            file_name="MathFlow_similar_problems.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
+
+
+# =====================================================
+# 20. AI 질문 영역
 # =====================================================
 
 if st.session_state.problem_image is not None:
@@ -771,11 +916,7 @@ if st.session_state.problem_image is not None:
                         client,
                         st.session_state.problem_image,
                         user_question,
-                        (
-                            result["solution"]
-                            if result
-                            else None
-                        ),
+                        result["solution"] if result else None,
                         st.session_state.chat_history[:-1]
                     )
 
@@ -797,7 +938,6 @@ if st.session_state.problem_image is not None:
                 "content": error_message
             })
 
-
     if st.session_state.chat_history:
 
         if st.button("🗑️ 질문 대화 초기화"):
@@ -806,7 +946,7 @@ if st.session_state.problem_image is not None:
 
 
 # =====================================================
-# 18. 최근 기록
+# 21. 최근 기록
 # =====================================================
 
 with st.expander("📚 최근 풀이 기록"):
@@ -830,7 +970,7 @@ with st.expander("📚 최근 풀이 기록"):
 
 
 # =====================================================
-# 19. 푸터
+# 22. 푸터
 # =====================================================
 
 st.markdown("""
